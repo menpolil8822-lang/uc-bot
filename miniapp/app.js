@@ -1,13 +1,10 @@
 /* ===================================
-   UC Shop Mini App - Main Application Logic
-   Vanilla JS with telegram-web-app.js SDK
+   Vendetta UC — Mini App logic
    =================================== */
 
-// API Base URL - will be set from Telegram Web App initData or fallback
 let API_BASE = '';
-let tg = window.Telegram.WebApp;
+const tg = window.Telegram.WebApp;
 
-// State
 const state = {
     products: [],
     selectedProduct: null,
@@ -18,33 +15,34 @@ const state = {
     orderData: null,
     currentOrderId: null,
     pollInterval: null,
+    search: '',
+    tab: 'regular',
+    activeGame: 'pubg',
 };
 
-// DOM Elements
 const els = {};
 
-// Initialize on DOM ready
 document.addEventListener('DOMContentLoaded', async () => {
     cacheElements();
     setupEventListeners();
-    await initTelegramWebApp();
+    initTelegramWebApp();
     await loadCatalog();
     showScreen('catalog-screen');
 });
 
 function cacheElements() {
-    // Screens
     els.catalogScreen = document.getElementById('catalog-screen');
     els.orderScreen = document.getElementById('order-screen');
     els.statusScreen = document.getElementById('status-screen');
 
-    // Catalog
     els.packagesGrid = document.getElementById('packages-grid');
     els.customUcInput = document.getElementById('custom-uc-input');
     els.customPrice = document.getElementById('custom-price');
     els.customSelectBtn = document.getElementById('custom-select-btn');
+    els.searchInput = document.getElementById('search-input');
+    els.gamesScroll = document.getElementById('games-scroll');
+    els.tabs = document.querySelectorAll('.tab');
 
-    // Order Form
     els.orderForm = document.getElementById('order-form');
     els.pubgIdInput = document.getElementById('pubg-id');
     els.pubgIdError = document.getElementById('pubg-id-error');
@@ -57,7 +55,6 @@ function cacheElements() {
     els.emailInput = document.getElementById('email');
     els.submitOrderBtn = document.getElementById('submit-order-btn');
 
-    // Summary
     els.summaryPackage = document.getElementById('summary-package');
     els.summaryPubg = document.getElementById('summary-pubg');
     els.summaryBase = document.getElementById('summary-base');
@@ -68,12 +65,10 @@ function cacheElements() {
     els.summaryPromo = document.getElementById('summary-promo');
     els.tipPercentDisplay = document.getElementById('tip-percent');
 
-    // Modal
     els.paymentModal = document.getElementById('payment-modal');
     els.modalClose = document.getElementById('modal-close');
     els.paymentMethods = document.getElementById('payment-methods');
 
-    // Status
     els.statusIcon = document.getElementById('status-icon');
     els.statusTitle = document.getElementById('status-title');
     els.statusDescription = document.getElementById('status-description');
@@ -84,133 +79,127 @@ function cacheElements() {
     els.detailProvider = document.getElementById('detail-provider');
     els.payBtn = document.getElementById('pay-btn');
     els.copyIdBtn = document.getElementById('copy-id-btn');
-    els.timelineItems = document.querySelectorAll('.timeline-item');
     els.timePending = document.getElementById('time-pending');
     els.timePaid = document.getElementById('time-paid');
     els.timeDelivering = document.getElementById('time-delivering');
     els.timeDelivered = document.getElementById('time-delivered');
 
-    // Subtitle elements
     els.orderSubtitle = document.getElementById('order-subtitle');
     els.statusSubtitle = document.getElementById('status-subtitle');
 }
 
 function setupEventListeners() {
-    // Custom UC input
     els.customUcInput.addEventListener('input', handleCustomUcInput);
     els.customSelectBtn.addEventListener('click', () => selectCustomPackage());
 
-    // Package cards (delegated)
     els.packagesGrid.addEventListener('click', (e) => {
-        const card = e.target.closest('.package-card:not(.custom-package)');
-        if (card) {
-            const productId = parseInt(card.dataset.productId, 10);
-            selectProduct(productId);
-        }
+        const card = e.target.closest('.package-card');
+        if (!card) return;
+        selectProduct(parseInt(card.dataset.productId, 10));
     });
 
-    // PUBG ID validation
+    if (els.searchInput) {
+        els.searchInput.addEventListener('input', (e) => {
+            state.search = e.target.value.trim().toLowerCase();
+            renderPackages();
+        });
+    }
+
+    els.tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            state.tab = tab.dataset.tab;
+            els.tabs.forEach(t => t.classList.toggle('active', t === tab));
+            renderPackages();
+        });
+    });
+
     els.pubgIdInput.addEventListener('input', validatePubgId);
     els.pubgIdInput.addEventListener('blur', validatePubgId);
 
-    // Promo code
     els.applyPromoBtn.addEventListener('click', applyPromoCode);
     els.promoCodeInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') applyPromoCode();
     });
 
-    // Tip buttons
     els.tipButtons.forEach(btn => {
         btn.addEventListener('click', () => selectTipPercent(parseInt(btn.dataset.tip, 10)));
     });
     els.tipCustomInput.addEventListener('input', (e) => {
         const val = parseInt(e.target.value, 10);
-        if (!isNaN(val) && val >= 0 && val <= 100) {
-            selectTipPercent(val);
-        }
+        if (!isNaN(val) && val >= 0 && val <= 100) selectTipPercent(val);
     });
 
-    // Form submit
     els.orderForm.addEventListener('submit', handleOrderSubmit);
 
-    // Modal
     els.modalClose.addEventListener('click', closePaymentModal);
     els.paymentModal.querySelector('.modal-overlay').addEventListener('click', closePaymentModal);
 
-    // Status actions
     els.payBtn.addEventListener('click', () => {
-        if (state.currentOrderId && state.orderData?.payment_url) {
-            openPaymentUrl(state.orderData.payment_url);
-        }
+        if (state.orderData?.payment_url) tg.openLink(state.orderData.payment_url);
     });
     els.copyIdBtn.addEventListener('click', copyOrderId);
-
-    // Telegram Web App events
-    tg.onEvent('viewportChanged', () => {
-        // Adjust layout if needed
-    });
-
-    tg.onEvent('themeChanged', () => {
-        // Theme changed, CSS variables will auto-update
-    });
 }
 
-async function initTelegramWebApp() {
-    // Expand to full height
-    tg.expand();
+function initTelegramWebApp() {
+    try {
+        tg.expand();
+        tg.setHeaderColor('#0e141b');
+        tg.setBackgroundColor('#0e141b');
+    } catch (e) { /* not in Telegram */ }
+    if (tg.initData) window.tgInitData = tg.initData;
 
-    // Set header color
-    tg.setHeaderColor('#0d1b2a');
-
-    // Get init data for API calls
-    const initData = tg.initData;
-    if (initData) {
-        // Store for authenticated requests
-        window.tgInitData = initData;
-    }
-
-    // Determine API base URL
-    // Production: use window.location.origin (served from same domain)
-    // Local dev: fallback to localhost
     API_BASE = window.location.origin.includes('localhost')
         ? 'http://localhost:8000'
         : window.location.origin;
 
-    // Ready
-    tg.ready();
+    try { tg.ready(); } catch (e) { /* ignore */ }
 }
 
 async function loadCatalog() {
     try {
         const response = await fetch(`${API_BASE}/api/catalog`);
         if (!response.ok) throw new Error('Failed to load catalog');
-
         state.products = await response.json();
-        renderCatalog();
+        renderPackages();
+        updateCustomPackageUI();
     } catch (error) {
         console.error('Catalog load error:', error);
         showToast('Ошибка загрузки каталога', 'error');
-        // Show demo products for development
         renderDemoCatalog();
     }
 }
 
-function renderCatalog() {
+function renderPackages() {
+    if (!els.packagesGrid) return;
     els.packagesGrid.innerHTML = '';
 
-    // Filter out custom packages
-    const regularProducts = state.products.filter(p => !p.is_custom);
-    const customProduct = state.products.find(p => p.is_custom);
+    let products = state.products.filter(p => !p.is_custom);
 
-    regularProducts.forEach(product => {
-        const card = createPackageCard(product);
-        els.packagesGrid.appendChild(card);
-    });
-
-    // Update custom package if exists
-    if (customProduct) {
-        updateCustomPackageUI(customProduct);
+    // Tab filter: "Акционные" = packages with bonus-ish markers; otherwise all regular
+    if (state.tab === 'promo') {
+        products = products.filter(p => p.uc_amount >= 660);
     }
+
+    if (state.search) {
+        products = products.filter(p =>
+            `${p.name} ${p.uc_amount} ${p.description || ''}`.toLowerCase().includes(state.search)
+        );
+    }
+
+    if (!products.length) {
+        els.packagesGrid.innerHTML = `
+            <div class="empty-state" style="grid-column: 1 / -1;">
+                <div class="empty-state-icon">🔍</div>
+                Ничего не найдено
+            </div>`;
+        return;
+    }
+
+    products.forEach(product => els.packagesGrid.appendChild(createPackageCard(product)));
+}
+
+function coinSizeClass(amount) {
+    return amount >= 1800 ? 'big' : '';
 }
 
 function createPackageCard(product) {
@@ -218,30 +207,36 @@ function createPackageCard(product) {
     card.className = 'package-card';
     card.dataset.productId = product.id;
 
-    // Determine icon based on UC amount
-    let icon = '💎';
-    if (product.uc_amount >= 1800) icon = '💠';
-    else if (product.uc_amount >= 660) icon = '💍';
-    else if (product.uc_amount >= 325) icon = '💎';
+    const isBonus = product.uc_amount >= 660; // bonus packages highlighted
+    if (isBonus) card.classList.add('bonus');
+
+    const coinClass = coinSizeClass(product.uc_amount);
+    const stackClass = product.uc_amount >= 325 ? 'stack' : '';
 
     card.innerHTML = `
-        <div class="package-icon">${icon}</div>
-        <div class="package-info">
-            <h3>${product.name || `${product.uc_amount} UC`}</h3>
-            <p>${product.description || 'Пакет UC для PUBG Mobile'}</p>
+        <span class="coin-count-badge">${product.uc_amount} UC</span>
+        <div class="uc-coin ${coinClass} ${stackClass}">
+            <span>UC</span>
         </div>
-        <div class="package-price">
-            <span class="price-tag">${product.price_uah.toFixed(2)} <small>UAH</small></span>
-        </div>
+        <div class="package-name">${product.name || `${product.uc_amount} UC`}</div>
+        <div class="package-desc">${product.description || ''}</div>
+        <div class="package-price">${formatPrice(product.price_uah)}<small>₴</small></div>
     `;
 
     return card;
 }
 
-function updateCustomPackageUI(product) {
+function formatPrice(value) {
+    const n = Number(value) || 0;
+    return n % 1 === 0 ? n.toFixed(0) : n.toFixed(2);
+}
+
+function updateCustomPackageUI() {
+    const product = state.products.find(p => p.is_custom);
+    if (!product || !els.customUcInput) return;
     els.customUcInput.min = product.min_uc || 60;
     els.customUcInput.max = product.max_uc || 10000;
-    els.customUcInput.placeholder = `Напр. ${product.min_uc || 100}–${product.max_uc || 5000}`;
+    els.customUcInput.placeholder = `от ${product.min_uc || 60} до ${product.max_uc || 10000}`;
     state.customProduct = product;
 }
 
@@ -250,21 +245,22 @@ function handleCustomUcInput(e) {
     const product = state.customProduct;
 
     if (!product || isNaN(value)) {
-        els.customPrice.textContent = 'Цена уточняется';
+        els.customPrice.textContent = '';
         els.customSelectBtn.disabled = true;
         return;
     }
 
-    if (value < (product.min_uc || 60) || value > (product.max_uc || 10000)) {
-        els.customPrice.textContent = `Мин: ${product.min_uc || 60}, Макс: ${product.max_uc || 10000}`;
+    const min = product.min_uc || 60;
+    const max = product.max_uc || 10000;
+
+    if (value < min || value > max) {
+        els.customPrice.textContent = `${min}–${max} UC`;
         els.customSelectBtn.disabled = true;
         return;
     }
 
-    // Calculate price proportionally (placeholder)
     const pricePerUc = product.price_uah / product.uc_amount;
-    const estimatedPrice = (pricePerUc * value).toFixed(2);
-    els.customPrice.textContent = `≈ ${estimatedPrice} UAH`;
+    els.customPrice.textContent = `≈ ${formatPrice(pricePerUc * value)} ₴`;
     els.customSelectBtn.disabled = false;
     state.customUcAmount = value;
 }
@@ -279,7 +275,6 @@ function selectProduct(productId, customQuantity = null) {
     const product = state.products.find(p => p.id === productId);
     if (!product) return;
 
-    // Update UI
     document.querySelectorAll('.package-card').forEach(card => {
         card.classList.toggle('selected', parseInt(card.dataset.productId, 10) === productId);
     });
@@ -287,25 +282,30 @@ function selectProduct(productId, customQuantity = null) {
     state.selectedProduct = product;
     state.customUcAmount = customQuantity;
 
-    // Show order screen
+    try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
+
     showOrderScreen(product);
 }
 
-function showOrderScreen(product) {
-    // Update subtitle
-    const packageName = product.name || `${product.uc_amount} UC`;
-    els.orderSubtitle.textContent = packageName;
+function effectivePrice(product) {
+    if (product.is_custom && state.customUcAmount) {
+        const perUc = product.price_uah / product.uc_amount;
+        return perUc * state.customUcAmount;
+    }
+    return product.price_uah;
+}
 
-    // Update summary
+function showOrderScreen(product) {
+    const ucAmount = state.customUcAmount || product.uc_amount;
+    const packageName = `${ucAmount} UC`;
+
+    els.orderSubtitle.textContent = packageName;
     els.summaryPackage.textContent = packageName;
-    els.summaryBase.textContent = `${product.price_uah.toFixed(2)} UAH`;
     els.summaryPubg.textContent = '—';
-    els.summaryTip.textContent = '—';
-    els.summaryTotal.textContent = '—';
+
     els.promoRow.classList.add('hidden');
     els.tipPercentDisplay.textContent = state.tipPercent;
 
-    // Reset form
     els.orderForm.reset();
     els.pubgIdInput.value = '';
     els.promoCodeInput.value = '';
@@ -313,25 +313,17 @@ function showOrderScreen(product) {
     state.promoCode = null;
     state.promoDiscount = 0;
 
-    // Reset tip buttons
     els.tipButtons.forEach(btn => {
         btn.classList.toggle('active', parseInt(btn.dataset.tip, 10) === state.tipPercent);
     });
     els.tipCustomInput.value = state.tipPercent;
 
-    // Clear errors
     clearFieldError(els.pubgIdInput);
-    clearFieldError(els.promoCodeInput);
     els.promoSuccess.textContent = '';
     els.promoError.textContent = '';
 
-    // Update summary calculation
     updateOrderSummary();
-
     showScreen('order-screen');
-
-    // Focus PUBG ID input
-    setTimeout(() => els.pubgIdInput.focus(), 100);
 }
 
 function validatePubgId() {
@@ -348,10 +340,8 @@ function validatePubgId() {
         els.pubgIdError.textContent = '';
     }
 
-    // Update summary
     els.summaryPubg.textContent = value || '—';
     updateOrderSummary();
-
     return isValid;
 }
 
@@ -392,7 +382,7 @@ async function applyPromoCode() {
             state.promoCode = code;
             state.promoDiscount = data.discount_amount || 0;
             els.promoCodeInput.classList.add('success');
-            els.promoSuccess.textContent = `Промокод применён! Скидка: ${data.discount_amount?.toFixed(2) || data.discount_percent + '%'} UAH`;
+            els.promoSuccess.textContent = `Промокод применён! Скидка: ${formatPrice(data.discount_amount)} ₴`;
             els.promoError.textContent = '';
         } else {
             const error = await response.json();
@@ -426,27 +416,33 @@ function selectTipPercent(percent) {
 function updateOrderSummary() {
     if (!state.selectedProduct) return;
 
-    const basePrice = state.selectedProduct.price_uah;
+    const basePrice = effectivePrice(state.selectedProduct);
     const tipAmount = basePrice * (state.tipPercent / 100);
     const promoAmount = state.promoDiscount;
-    const total = basePrice + tipAmount - promoAmount;
+    const total = Math.max(0, basePrice + tipAmount - promoAmount);
 
-    els.summaryBase.textContent = `${basePrice.toFixed(2)} UAH`;
-    els.summaryTip.textContent = `+${tipAmount.toFixed(2)} UAH`;
-    els.summaryTotal.textContent = `${Math.max(0, total).toFixed(2)} UAH`;
+    els.summaryBase.textContent = `${formatPrice(basePrice)} ₴`;
+    els.summaryTip.textContent = `+${formatPrice(tipAmount)} ₴`;
+    els.summaryTotal.textContent = `${formatPrice(total)} ₴`;
 
-    // Show/hide promo row
     if (state.promoCode && promoAmount > 0) {
         els.promoCodeDisplay.textContent = `(${state.promoCode})`;
-        els.summaryPromo.textContent = `-${promoAmount.toFixed(2)} UAH`;
+        els.summaryPromo.textContent = `-${formatPrice(promoAmount)} ₴`;
         els.promoRow.classList.remove('hidden');
     } else {
         els.promoRow.classList.add('hidden');
     }
 
-    // Enable/disable submit button
-    const pubgValid = validatePubgId();
+    const pubgValid = /^\d{5,12}$/.test(els.pubgIdInput.value.trim());
     els.submitOrderBtn.disabled = !pubgValid;
+}
+
+function getUserId() {
+    try {
+        return tg.initDataUnsafe?.user?.id || null;
+    } catch (e) {
+        return null;
+    }
 }
 
 async function handleOrderSubmit(e) {
@@ -457,19 +453,20 @@ async function handleOrderSubmit(e) {
         els.pubgIdInput.focus();
         return;
     }
-
     if (!state.selectedProduct) {
         showToast('Выберите пакет UC', 'error');
         return;
     }
 
+    const basePrice = effectivePrice(state.selectedProduct);
     const orderData = {
         product_id: state.selectedProduct.id,
         pubg_id: els.pubgIdInput.value.trim(),
-        quantity: state.customUcAmount,
-        tip: Math.round(state.selectedProduct.price_uah * (state.tipPercent / 100) * 100) / 100,
+        quantity: state.customUcAmount || state.selectedProduct.uc_amount,
+        tip: Math.round(basePrice * (state.tipPercent / 100) * 100) / 100,
         promo_code: state.promoCode,
-        email: els.emailInput.value.trim() || null
+        email: els.emailInput.value.trim() || null,
+        user_id: getUserId(),
     };
 
     els.submitOrderBtn.disabled = true;
@@ -483,7 +480,7 @@ async function handleOrderSubmit(e) {
         });
 
         if (!response.ok) {
-            const error = await response.json();
+            const error = await response.json().catch(() => ({}));
             throw new Error(error.detail || 'Ошибка создания заказа');
         }
 
@@ -491,9 +488,7 @@ async function handleOrderSubmit(e) {
         state.orderData = order;
         state.currentOrderId = order.id;
 
-        showToast('Заказ создан! Выберите способ оплаты', 'success');
         openPaymentModal(order);
-
     } catch (error) {
         showToast(error.message, 'error');
     } finally {
@@ -503,25 +498,11 @@ async function handleOrderSubmit(e) {
 }
 
 function openPaymentModal(order) {
-    // Render payment methods
     els.paymentMethods.innerHTML = '';
 
     const methods = [
-        {
-            id: 'liqpay',
-            name: 'Карта (LiqPay)',
-            desc: 'Visa / Mastercard / Google Pay / Apple Pay',
-            icon: '💳',
-            provider: 'liqpay'
-        },
-        {
-            id: 'nowpayments',
-            name: 'Криптовалюта (NOWPayments)',
-            desc: 'USDT, BTC, ETH и другие',
-            icon: '₿',
-            provider: 'nowpayments'
-        }
-        // Add more when implemented
+        { id: 'liqpay', name: 'Карта (LiqPay)', desc: 'Visa / Mastercard / Google Pay / Apple Pay', icon: '💳', provider: 'liqpay' },
+        { id: 'nowpayments', name: 'Криптовалюта', desc: 'USDT, BTC, ETH и другие', icon: '₿', provider: 'nowpayments' },
     ];
 
     methods.forEach(method => {
@@ -534,14 +515,14 @@ function openPaymentModal(order) {
                 <div class="payment-method-name">${method.name}</div>
                 <div class="payment-method-desc">${method.desc}</div>
             </div>
-            <span class="payment-method-arrow">→</span>
+            <span class="payment-method-arrow">›</span>
         `;
         el.addEventListener('click', () => selectPaymentMethod(method.provider, order.id));
         els.paymentMethods.appendChild(el);
     });
 
     els.paymentModal.classList.remove('hidden');
-    tg.MainButton.hide();
+    try { tg.MainButton.hide(); } catch (e) { /* ignore */ }
 }
 
 function closePaymentModal() {
@@ -561,89 +542,48 @@ async function selectPaymentMethod(provider, orderId) {
         });
 
         if (!response.ok) {
-            const error = await response.json();
+            const error = await response.json().catch(() => ({}));
             throw new Error(error.detail || 'Ошибка создания платежа');
         }
 
         const payment = await response.json();
         state.orderData.payment_url = payment.payment_url;
         state.orderData.payment_id = payment.payment_id;
+        state.orderData.payment_provider = provider;
 
-        // Open payment URL
-        openPaymentUrl(payment.payment_url);
-
-        // Start polling for status
+        showStatusScreen(orderId);
         startStatusPolling(orderId);
 
-        // Show status screen
-        showStatusScreen(orderId);
-
+        tg.openLink(payment.payment_url);
     } catch (error) {
         showToast(error.message, 'error');
+        // Still show status screen so user can retry payment
+        showStatusScreen(orderId);
     }
-}
-
-function openPaymentUrl(url) {
-    // Use Telegram Web App's openLink for external URLs
-    tg.openLink(url);
 }
 
 function showStatusScreen(orderId) {
     showScreen('status-screen');
 
-    // Update UI with order data
     if (state.orderData) {
         els.detailOrderId.textContent = `#${state.orderData.id}`;
         els.detailPubg.textContent = state.orderData.pubg_id;
         els.detailUc.textContent = `${state.orderData.quantity} UC`;
-        els.detailAmount.textContent = `${state.orderData.total_amount.toFixed(2)} UAH`;
+        els.detailAmount.textContent = `${formatPrice(state.orderData.total_amount)} ₴`;
         els.detailProvider.textContent = state.orderData.payment_provider?.toUpperCase() || '—';
     }
-
     els.statusSubtitle.textContent = `Заказ #${orderId}`;
-
-    // Initial status
-    updateStatusUI('pending');
+    updateStatusUI(state.orderData?.status || 'pending');
 }
 
 function updateStatusUI(status) {
     const statusConfig = {
-        pending: {
-            icon: '⏳',
-            title: 'Ожидание оплаты',
-            desc: 'Оплатите заказ выбранным способом',
-            showPayBtn: true
-        },
-        paid: {
-            icon: '✅',
-            title: 'Оплачено!',
-            desc: 'Админ получит уведомление и вышлет UC в течение 5–30 минут',
-            showPayBtn: false
-        },
-        delivering: {
-            icon: '🚀',
-            title: 'Выдача UC...',
-            desc: 'Админ выполняет пополнение вашего счёта',
-            showPayBtn: false
-        },
-        delivered: {
-            icon: '🎉',
-            title: 'UC зачислены!',
-            desc: 'Проверьте баланс в игре. Спасибо за покупку!',
-            showPayBtn: false
-        },
-        failed: {
-            icon: '❌',
-            title: 'Ошибка',
-            desc: 'Оплата не прошла или заказ отменён. Попробуйте снова или напишите в поддержку.',
-            showPayBtn: true
-        },
-        cancelled: {
-            icon: '🚫',
-            title: 'Отменён',
-            desc: 'Заказ был отменён.',
-            showPayBtn: false
-        }
+        pending: { icon: '⏳', title: 'Ожидание оплаты', desc: 'Оплатите заказ выбранным способом', showPayBtn: !!state.orderData?.payment_url },
+        paid: { icon: '✅', title: 'Оплачено!', desc: 'Админ вышлет UC в течение 5–30 минут', showPayBtn: false },
+        delivering: { icon: '🚀', title: 'Выдача UC...', desc: 'Пополняем ваш счёт', showPayBtn: false },
+        delivered: { icon: '🎉', title: 'UC зачислены!', desc: 'Проверьте баланс в игре. Спасибо за покупку!', showPayBtn: false },
+        failed: { icon: '❌', title: 'Ошибка оплаты', desc: 'Оплата не прошла. Попробуйте снова.', showPayBtn: !!state.orderData?.payment_url },
+        cancelled: { icon: '🚫', title: 'Отменён', desc: 'Заказ был отменён.', showPayBtn: false },
     };
 
     const config = statusConfig[status] || statusConfig.pending;
@@ -653,26 +593,20 @@ function updateStatusUI(status) {
     els.statusDescription.textContent = config.desc;
     els.payBtn.style.display = config.showPayBtn ? 'flex' : 'none';
 
-    // Update timeline
     const statuses = ['pending', 'paid', 'delivering', 'delivered'];
     const currentIndex = statuses.indexOf(status);
 
     statuses.forEach((s, i) => {
         const item = document.querySelector(`.timeline-item[data-status="${s}"]`);
         if (!item) return;
-
         item.classList.remove('active', 'completed');
-        if (i < currentIndex) {
-            item.classList.add('completed');
-        } else if (i === currentIndex) {
-            item.classList.add('active');
-        }
+        if (i < currentIndex) item.classList.add('completed');
+        else if (i === currentIndex) item.classList.add('active');
     });
 
-    // Update timestamp for current status
-    const now = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
     const timeEl = document.getElementById(`time-${status}`);
-    if (timeEl) timeEl.textContent = now;
+    if (timeEl && !timeEl.textContent.trim().startsWith('—')) return;
+    if (timeEl) timeEl.textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
 }
 
 function startStatusPolling(orderId) {
@@ -684,45 +618,36 @@ function startStatusPolling(orderId) {
             if (!response.ok) return;
 
             const order = await response.json();
-
-            if (order.status !== (state.orderData?.status)) {
-                state.orderData = order;
+            if (order.status !== state.orderData?.status) {
+                state.orderData = { ...state.orderData, ...order };
                 updateStatusUI(order.status);
 
-                // Stop polling if terminal state
                 if (['delivered', 'failed', 'cancelled'].includes(order.status)) {
                     clearInterval(state.pollInterval);
                     state.pollInterval = null;
-
-                    // Haptic feedback
-                    if (status === 'delivered') {
-                        tg.HapticFeedback?.notificationOccurred?.('success');
-                    } else if (status === 'failed') {
-                        tg.HapticFeedback?.notificationOccurred?.('error');
-                    }
+                    try {
+                        if (order.status === 'delivered') tg.HapticFeedback?.notificationOccurred?.('success');
+                        else if (order.status === 'failed') tg.HapticFeedback?.notificationOccurred?.('error');
+                    } catch (e) { /* ignore */ }
                 }
             }
         } catch (error) {
             console.error('Polling error:', error);
         }
-    }, 5000); // Poll every 5 seconds
+    }, 5000);
 }
 
 function showScreen(screenId) {
-    document.querySelectorAll('.screen').forEach(screen => {
-        screen.classList.remove('active');
-    });
-    document.getElementById(screenId).classList.add('active');
+    document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
+    const target = document.getElementById(screenId);
+    if (target) target.classList.add('active');
 }
 
 function copyOrderId() {
     if (!state.currentOrderId) return;
-
     navigator.clipboard.writeText(`#${state.currentOrderId}`).then(() => {
         showToast('ID заказа скопирован', 'success');
-    }).catch(() => {
-        showToast('Не удалось скопировать', 'error');
-    });
+    }).catch(() => showToast('Не удалось скопировать', 'error'));
 }
 
 function showToast(message, type = 'info') {
@@ -730,12 +655,7 @@ function showToast(message, type = 'info') {
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
 
-    const icons = {
-        success: '✅',
-        error: '❌',
-        warning: '⚠️',
-        info: 'ℹ️'
-    };
+    const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
 
     toast.innerHTML = `
         <span class="toast-icon">${icons[type]}</span>
@@ -744,51 +664,39 @@ function showToast(message, type = 'info') {
     `;
 
     container.appendChild(toast);
-
-    // Auto remove after 4 seconds
     setTimeout(() => {
         toast.style.animation = 'slideInRight 0.3s ease reverse';
         setTimeout(() => toast.remove(), 300);
     }, 4000);
 }
 
-// Demo catalog for development when backend is not available
 function renderDemoCatalog() {
-    const demoProducts = [
-        { id: 1, uc_amount: 60, name: '60 UC', description: 'Мини пакет', price_uah: 35.00, is_custom: false },
-        { id: 2, uc_amount: 325, name: '325 UC', description: 'Популярный выбор', price_uah: 165.00, is_custom: false },
-        { id: 3, uc_amount: 660, name: '660 UC', description: 'Выгодный пакет', price_uah: 320.00, is_custom: false },
-        { id: 4, uc_amount: 1800, name: '1800 UC', description: 'Максимум выгоды', price_uah: 850.00, is_custom: false },
-        { id: 5, uc_amount: 1000, name: 'Своё количество', description: 'От 60 до 10000 UC', price_uah: 500.00, is_custom: true, min_uc: 60, max_uc: 10000 }
+    state.products = [
+        { id: 1, uc_amount: 60, name: '60 UC', description: 'Мини пакет', price_uah: 35, is_custom: false },
+        { id: 2, uc_amount: 325, name: '325 UC', description: 'Популярный выбор', price_uah: 165, is_custom: false },
+        { id: 3, uc_amount: 660, name: '660 UC', description: 'С бонусом', price_uah: 320, is_custom: false },
+        { id: 4, uc_amount: 1800, name: '1800 UC', description: 'Максимум выгоды', price_uah: 850, is_custom: false },
+        { id: 5, uc_amount: 1000, name: 'Своё количество', description: 'От 60 до 10000 UC', price_uah: 500, is_custom: true, min_uc: 60, max_uc: 10000 },
     ];
-
-    state.products = demoProducts;
-    renderCatalog();
-    showToast('Демо режим: используются тестовые цены', 'warning');
+    renderPackages();
+    updateCustomPackageUI();
+    showToast('Демо-режим: тестовые цены', 'warning');
 }
 
-// Handle back button in Telegram Web App
-tg.BackButton.onClick(() => {
-    const activeScreen = document.querySelector('.screen.active');
-    if (activeScreen?.id === 'order-screen') {
-        showScreen('catalog-screen');
-    } else if (activeScreen?.id === 'status-screen') {
-        // Don't go back from status screen
-    } else {
-        tg.close();
-    }
-});
+try {
+    tg.BackButton.onClick(() => {
+        const active = document.querySelector('.screen.active');
+        if (active?.id === 'order-screen') showScreen('catalog-screen');
+        else if (active?.id !== 'status-screen') tg.close();
+    });
+} catch (e) { /* ignore */ }
 
-// Show back button on order and status screens
-const observer = new MutationObserver(() => {
-    const activeScreen = document.querySelector('.screen.active');
-    if (activeScreen?.id === 'order-screen' || activeScreen?.id === 'status-screen') {
-        tg.BackButton.show();
-    } else {
-        tg.BackButton.hide();
-    }
-});
-observer.observe(document.getElementById('main-content'), { childList: true, subtree: true });
+try {
+    new MutationObserver(() => {
+        const active = document.querySelector('.screen.active');
+        if (active?.id === 'order-screen' || active?.id === 'status-screen') tg.BackButton.show();
+        else tg.BackButton.hide();
+    }).observe(document.getElementById('main-content'), { childList: true, subtree: true, attributes: true });
+} catch (e) { /* ignore */ }
 
-// Export for debugging
 window.ucShop = { state, API_BASE };
