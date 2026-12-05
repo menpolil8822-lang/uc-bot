@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Float, Boolean, DateTime, Enum, ForeignKey, Text, Index
+    Column, Integer, BigInteger, String, Float, Boolean, DateTime, Enum, ForeignKey, Text, Index
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -11,7 +11,7 @@ from datetime import datetime
 class User(Base):
     __tablename__ = "users"
 
-    id = Column(Integer, primary_key=True, index=True)  # Telegram user ID
+    id = Column(BigInteger, primary_key=True, index=True)  # Telegram user ID
     username = Column(String(100), nullable=True)
     first_name = Column(String(100), nullable=True)
     last_name = Column(String(100), nullable=True)
@@ -96,7 +96,7 @@ class Order(Base):
     __tablename__ = "orders"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)  # Telegram user ID
+    user_id = Column(BigInteger, ForeignKey("users.id"), nullable=True, index=True)  # Telegram user ID
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     pubg_id = Column(String(20), nullable=False, index=True)
     quantity = Column(Integer, nullable=False)  # Actual UC amount for custom orders
