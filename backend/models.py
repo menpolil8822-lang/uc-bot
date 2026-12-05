@@ -19,7 +19,7 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    orders = relationship("Order", back_populates="user")
+    orders = relationship("Order", back_populates="user", primaryjoin="User.id == Order.user_id", foreign_keys="Order.user_id")
 
 
 class OrderStatus(str, enum.Enum):
@@ -96,7 +96,7 @@ class Order(Base):
     __tablename__ = "orders"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(BigInteger, ForeignKey("users.id"), nullable=True, index=True)  # Telegram user ID
+    user_id = Column(BigInteger, nullable=True, index=True)  # Telegram user ID (no FK constraint, relationship uses primaryjoin)
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     pubg_id = Column(String(20), nullable=False, index=True)
     quantity = Column(Integer, nullable=False)  # Actual UC amount for custom orders
@@ -114,7 +114,7 @@ class Order(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     product = relationship("Product", back_populates="orders")
-    user = relationship("User", back_populates="orders")
+    user = relationship("User", back_populates="orders", foreign_keys=[user_id], primaryjoin="User.id == Order.user_id")
 
     def __repr__(self):
         return f"<Order(id={self.id}, pubg_id={self.pubg_id}, status={self.status})>"
