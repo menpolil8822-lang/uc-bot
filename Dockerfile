@@ -14,5 +14,6 @@ RUN mkdir -p data
 
 EXPOSE 8000
 
-ENV START_CMD="python scripts/seed_db.py && uvicorn backend.main:app --host 0.0.0.0 --port 8000"
-CMD ["sh", "-c", "exec $START_CMD"]
+ENV START_CMD="uvicorn backend.main:app --host 0.0.0.0 --port 8000"
+ENV RUN_SEED="true"
+CMD ["sh", "-c", "if [ \"$RUN_SEED\" = \"true\" ]; then python scripts/seed_db.py; fi && exec $START_CMD"]
