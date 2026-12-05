@@ -75,7 +75,8 @@ class OrderService:
         quantity: Optional[int],
         tip: float,
         promo_code: Optional[str],
-        email: Optional[str]
+        email: Optional[str],
+        user_id: Optional[int] = None
     ) -> Order:
         """Create a new order."""
         product = await self.get_product(product_id)
@@ -106,6 +107,7 @@ class OrderService:
             email=email,
             total_amount=total_amount,
             status=OrderStatus.PENDING,
+            user_id=user_id,
         )
 
         self.session.add(order)

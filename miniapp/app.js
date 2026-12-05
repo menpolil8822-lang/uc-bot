@@ -170,10 +170,11 @@ async function initTelegramWebApp() {
     }
 
     // Determine API base URL
-    // In production, this should be your backend URL
-    API_BASE = tg.initDataUnsafe?.start_param?.includes('http')
-        ? new URL(tg.initDataUnsafe.start_param).origin
-        : (window.location.origin.includes('localhost') ? 'http://localhost:8000' : window.location.origin);
+    // Production: use window.location.origin (served from same domain)
+    // Local dev: fallback to localhost
+    API_BASE = window.location.origin.includes('localhost')
+        ? 'http://localhost:8000'
+        : window.location.origin;
 
     // Ready
     tg.ready();

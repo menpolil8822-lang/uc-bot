@@ -8,6 +8,20 @@ import enum
 from datetime import datetime
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)  # Telegram user ID
+    username = Column(String(100), nullable=True)
+    first_name = Column(String(100), nullable=True)
+    last_name = Column(String(100), nullable=True)
+    language_code = Column(String(10), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    orders = relationship("Order", back_populates="user")
+
+
 class OrderStatus(str, enum.Enum):
     PENDING = "pending"
     PAID = "paid"
@@ -82,6 +96,7 @@ class Order(Base):
     __tablename__ = "orders"
 
     id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)  # Telegram user ID
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     pubg_id = Column(String(20), nullable=False, index=True)
     quantity = Column(Integer, nullable=False)  # Actual UC amount for custom orders
@@ -99,6 +114,7 @@ class Order(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     product = relationship("Product", back_populates="orders")
+    user = relationship("User", back_populates="orders")
 
     def __repr__(self):
         return f"<Order(id={self.id}, pubg_id={self.pubg_id}, status={self.status})>"

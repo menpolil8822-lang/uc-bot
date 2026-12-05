@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import httpx
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
@@ -19,6 +20,9 @@ bot = Bot(
     default=DefaultBotProperties(parse_mode=ParseMode.HTML)
 )
 dp = Dispatcher()
+
+# HTTP client for API calls
+http_client = httpx.AsyncClient(timeout=10.0)
 
 
 def get_web_app_keyboard() -> InlineKeyboardMarkup:
@@ -73,7 +77,7 @@ async def cmd_help(message: Message):
         "<b>Частые вопросы:</b>\n"
         "• <b>PUBG ID</b> — ваш игровой ID (находится в профиле игры)\n"
         "• <b>Промокод</b> — введите на этапе оформления заказа\n"
-        "• <b>Чаевые</b> — опционально, за الخدمة\n"
+        "• <b>Чаевые</b> — опционально, за сервис\n"
         "• <b>Статус заказа</b> — отслеживайте в Mini App\n\n"
         "❓ Остались вопросы? Напишите в поддержку."
     )
@@ -82,16 +86,117 @@ async def cmd_help(message: Message):
 
 @dp.callback_query(F.data == "my_orders")
 async def callback_my_orders(callback: CallbackQuery):
-    """Handle 'My Orders' button."""
-    await callback.answer("Функция в разработке. Пока отслеживайте заказы в Mini App.", show_alert=True)
+    """Handle 'My Orders' button - fetch user's orders from API."""
+    await callback.answer("Загружаю ваши заказы...")
+
+    user_id = callback.from_user.id
+    base_url = bot_settings.MINI_APP_URL.replace('/app', '')
+
+    try:
+        response = await http_client.get(
+            f"{base_url}/api/orders/user/{user_id}",
+            headers={"X-Admin-Secret": bot_settings.ADMIN_WEBHOOK_SECRET}
+        )
+
+        if response.status_code == 404:
+            await callback.message.edit_text(
+                "📋 <b>Мои заказы</b>\n\n"
+                "У вас пока нет заказов.\n"
+                "Нажмите кнопку ниже, чтобы сделать первый заказ!",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(
+                        text="🛒 Открыть магазин",
+                        web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
+                    )]
+                ])
+            )
+            return
+
+        if not response.is_success:
+            raise Exception(f"API error: {response.status_code}")
+
+        orders = response.json()
+
+        if not orders:
+            await callback.message.edit_text(
+                "📋 <b>Мои заказы</b>\n\n"
+                "У вас пока нет заказов.\n"
+                "Нажмите кнопку ниже, чтобы сделать первый заказ!",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(
+                        text="🛒 Открыть магазин",
+                        web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
+                    )]
+                ])
+            )
+            return
+
+        # Build orders list
+        text = "📋 <b>Мои заказы</b>\n\n"
+        keyboard_rows = []
+
+        for order in orders[:10]:  # Limit to 10 recent orders
+            status_emoji = {
+                'pending': '⏳',
+                'paid': '✅',
+                'delivering': '🚀',
+                'delivered': '🎉',
+                'failed': '❌',
+                'cancelled': '🚫'
+            }.get(order['status'], '❓')
+
+            text += (
+                f"{status_emoji} <b>Заказ #{order['id']}</b>\n"
+                f"   💎 {order['quantity']} UC | 💰 {order['total_amount']:.2f} UAH\n"
+                f"   📱 PUBG ID: <code>{order['pubg_id']}</code>\n"
+                f"   📊 Статус: {status_emoji} {order['status']}\n\n"
+            )
+
+            keyboard_rows.append([
+                InlineKeyboardButton(
+                    text=f"#{order['id']} — {order['status']}",
+                    web_app=WebAppInfo(url=f"{bot_settings.MINI_APP_URL}/order/{order['id']}")
+                )
+            ])
+
+        # Add back button
+        keyboard_rows.append([
+            InlineKeyboardButton(text="🔙 Назад в меню", callback_data="back_to_menu")
+        ])
+
+        await callback.message.edit_text(
+            text,
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=keyboard_rows)
+        )
+
+    except Exception as e:
+        logger.error(f"Failed to fetch user orders: {e}")
+        await callback.answer("❌ Ошибка загрузки заказов", show_alert=True)
+
+
+@dp.callback_query(F.data == "back_to_menu")
+async def callback_back_to_menu(callback: CallbackQuery):
+    """Return to main menu."""
+    welcome_text = (
+        "🎮 <b>Добро пожаловать в магазин UC для PUBG Mobile!</b>\n\n"
+        "Здесь вы можете быстро и безопасно купить UC (Unknown Cash) "
+        "для пополнения счета в PUBG Mobile.\n\n"
+        "🔹 Мгновенная выдача после оплаты\n"
+        "🔹 Поддержка карт (UAH) и криптовалют\n"
+        "🔹 Прозрачные цены без скрытых комиссий\n\n"
+        "Нажмите кнопку ниже, чтобы открыть магазин:"
+    )
+    await callback.message.edit_text(welcome_text, reply_markup=get_web_app_keyboard())
 
 
 @dp.callback_query(F.data == "support")
 async def callback_support(callback: CallbackQuery):
     """Handle 'Support' button."""
     await callback.answer(
-        "💬 Для поддержки напишите: @support_username\n"
-        "Или используйте кнопку в Mini App.",
+        "💬 Для поддержки:\n"
+        "• Напишите в Telegram: @support_username\n"
+        "• Или используйте кнопку в Mini App\n"
+        "• Email: support@uc-shop.example.com",
         show_alert=True
     )
 
@@ -164,6 +269,7 @@ async def main():
         await dp.start_polling(bot)
     finally:
         await bot.session.close()
+        await http_client.aclose()
 
 
 if __name__ == "__main__":

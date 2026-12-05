@@ -66,6 +66,7 @@ class OrderCreate(BaseModel):
     tip: float = Field(0, ge=0, le=10000)
     promo_code: Optional[str] = Field(None, max_length=50)
     email: Optional[EmailStr] = None
+    user_id: Optional[int] = None  # Telegram user ID
 
     @field_validator('quantity')
     @classmethod
@@ -77,6 +78,7 @@ class OrderCreate(BaseModel):
 
 class OrderResponse(BaseModel):
     id: int
+    user_id: Optional[int] = None
     product_id: int
     pubg_id: str
     quantity: int

@@ -72,7 +72,8 @@ async def create_order(order_data: OrderCreate, db: AsyncSession = Depends(get_d
             quantity=order_data.quantity,
             tip=order_data.tip,
             promo_code=order_data.promo_code,
-            email=order_data.email
+            email=order_data.email,
+            user_id=order_data.user_id
         )
         return order
     except ValueError as e:
@@ -93,6 +94,41 @@ async def get_order_status(order_id: int, db: AsyncSession = Depends(get_db)):
         payment_url=order.payment_url,
         admin_confirmed=order.admin_confirmed
     )
+
+
+@app.get("/api/orders/user/{user_id}")
+async def get_user_orders(user_id: int, db: AsyncSession = Depends(get_db), _: bool = Depends(verify_admin_secret)):
+    """Get orders for a specific Telegram user."""
+    from sqlalchemy import select, desc
+    from backend.models import Order
+
+    result = await db.execute(
+        select(Order)
+        .where(Order.user_id == user_id)
+        .order_by(desc(Order.created_at))
+        .limit(20)
+    )
+    orders = result.scalars().all()
+
+    return [
+        {
+            "id": o.id,
+            "product_id": o.product_id,
+            "pubg_id": o.pubg_id,
+            "quantity": o.quantity,
+            "tip": o.tip,
+            "promo_code": o.promo_code,
+            "email": o.email,
+            "total_amount": o.total_amount,
+            "status": o.status.value,
+            "payment_provider": o.payment_provider.value if o.payment_provider else None,
+            "payment_url": o.payment_url,
+            "admin_confirmed": o.admin_confirmed,
+            "created_at": o.created_at.isoformat() if o.created_at else None,
+            "updated_at": o.updated_at.isoformat() if o.updated_at else None,
+        }
+        for o in orders
+    ]
 
 
 @app.post("/api/orders/{order_id}/pay", response_model=PaymentResponse)
