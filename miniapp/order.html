@@ -1,30 +1,23 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0d1b2a">
-    <title>Заказ # — UC Shop</title>
+    <meta name="theme-color" content="#0e141b">
+    <title>Заказ # — Vendetta UC 24/7</title>
     <link rel="stylesheet" href="/static/styles.css">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
     <div id="app">
-        <header class="header">
-            <div class="header-left">
-                <span class="logo">🎮 UC Shop</span>
-            </div>
-            <div class="header-right">
-                <button class="btn-icon" onclick="window.Telegram.WebApp.close()" aria-label="Закрыть">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-        </header>
+        <!-- Brand header -->
+        <div class="brand-header" style="padding: 16px;">
+            <h1 class="brand-title">Vendetta UC
+                <span class="brand-sub">24/7</span>
+            </h1>
+        </div>
 
-        <main class="main">
+        <main class="main" style="padding: 0 16px 32px;">
             <section class="screen active" id="status-screen">
                 <div class="screen-header">
                     <h1>Статус заказа</h1>
@@ -67,7 +60,7 @@
                             Скопировать ID заказа
                         </button>
                         <button class="btn btn-secondary btn-full" id="open-app-btn">
-                            Открыть в приложении
+                            Открыть магазин
                         </button>
                     </div>
 
@@ -138,7 +131,7 @@
         // Initialize
         document.addEventListener('DOMContentLoaded', async () => {
             tg.expand();
-            tg.setHeaderColor('#0d1b2a');
+            tg.setHeaderColor('#0e141b');
 
             // Determine API base
             API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:8000' : window.location.origin;
@@ -238,7 +231,7 @@
             });
 
             // Update timestamp
-            const now = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+            const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
             const timeEl = document.getElementById(`time-${status}`);
             if (timeEl) timeEl.textContent = now;
         }
