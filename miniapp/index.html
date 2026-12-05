@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0d1b2a">
-    <title>UC Shop — PUBG Mobile</title>
+    <title>Vendetta UC — 24/7</title>
     <link rel="stylesheet" href="styles.css">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
@@ -13,7 +13,7 @@
         <!-- Header -->
         <header class="header">
             <div class="header-left">
-                <span class="logo">🎮 UC Shop</span>
+                <span class="logo">🎮 Vendetta UC</span>
             </div>
             <div class="header-right">
                 <button class="btn-icon" id="cart-btn" aria-label="Корзина">
@@ -32,8 +32,8 @@
             <!-- Catalog Screen -->
             <section class="screen" id="catalog-screen">
                 <div class="screen-header">
-                    <h1>Выберите пакет UC</h1>
-                    <p class="subtitle">Пополнение для PUBG Mobile</p>
+                    <h1>PUBG Mobile</h1>
+                    <p class="subtitle">Виберіть ваш пакет UC</p>
                 </div>
 
                 <div class="packages-grid" id="packages-grid">
@@ -44,15 +44,15 @@
                 <div class="package-card custom-package" id="custom-package">
                     <div class="package-icon">✏️</div>
                     <div class="package-info">
-                        <h3>Своё количество</h3>
-                        <p>Введите нужное количество UC</p>
+                        <h3>Своє кількість UC</h3>
+                        <p>Введіть свою кількість UC (від 60 до 10000)</p>
                     </div>
                     <div class="custom-input-wrapper">
                         <input type="number" id="custom-uc-input" placeholder="Напр. 500" min="60" max="10000" step="10">
-                        <span class="custom-price" id="custom-price">Цена уточняется</span>
+                        <span class="custom-price" id="custom-price">Ціна уточнюється</span>
                     </div>
                     <button class="btn btn-primary btn-full" id="custom-select-btn" disabled>
-                        Выбрать
+                        Обрати
                     </button>
                 </div>
             </section>
@@ -60,49 +60,49 @@
             <!-- Order Screen -->
             <section class="screen hidden" id="order-screen">
                 <div class="screen-header">
-                    <h1>Оформление заказа</h1>
+                    <h1>Оформлення замовлення</h1>
                     <p class="subtitle" id="order-subtitle"></p>
                 </div>
 
                 <form id="order-form" class="order-form">
                     <div class="form-group">
-                        <label for="pubg-id">PUBG ID <span class="required">*</span></label>
-                        <input type="text" id="pubg-id" name="pubg_id" placeholder="Введите ваш PUBG ID (5-12 цифр)" pattern="\d{5,12}" required autocomplete="off">
-                        <span class="field-hint" id="pubg-id-hint">Найдите в профиле игры: Настройки → Основные</span>
+                        <label for="pubg-id">Ваш PUBG ID <span class="required">*</span></label>
+                        <input type="text" id="pubg-id" name="pubg_id" placeholder="Введіть ваш PUBG ID (5-12 цифр)" pattern="\d{5,12}" required autocomplete="off">
+                        <span class="field-hint" id="pubg-id-hint">Знайдіть в профілі гри: Налаштування → Основні</span>
                         <span class="field-error" id="pubg-id-error"></span>
                     </div>
 
                     <div class="form-group">
                         <label for="promo-code">Промокод</label>
                         <div class="input-with-btn">
-                            <input type="text" id="promo-code" name="promo_code" placeholder="Введите промокод" autocomplete="off">
-                            <button type="button" class="btn btn-secondary" id="apply-promo-btn">Применить</button>
+                            <input type="text" id="promo-code" name="promo_code" placeholder="Введіть промокод" autocomplete="off">
+                            <button type="button" class="btn btn-secondary" id="apply-promo-btn">Застосувати</button>
                         </div>
                         <span class="field-success" id="promo-success"></span>
                         <span class="field-error" id="promo-error"></span>
                     </div>
 
                     <div class="form-group">
-                        <label for="tip">Чаевые (опционально)</label>
+                        <label for="tip">Чаєві (опціонально)</label>
                         <div class="tip-selector">
                             <button type="button" class="tip-btn" data-tip="0">0%</button>
                             <button type="button" class="tip-btn active" data-tip="5">5%</button>
                             <button type="button" class="tip-btn" data-tip="10">10%</button>
                             <button type="button" class="tip-btn" data-tip="15">15%</button>
-                            <input type="number" id="tip" name="tip" value="5" min="0" max="100" step="1" class="tip-custom" placeholder="Свой %">
+                            <input type="number" id="tip" name="tip" value="5" min="0" max="100" step="1" class="tip-custom" placeholder="Свій %">
                         </div>
-                        <span class="field-hint">Процент от суммы заказа</span>
+                        <span class="field-hint">Відсоток від суми замовлення</span>
                     </div>
 
                     <div class="form-group">
                         <label for="email">Email (для чека)</label>
                         <input type="email" id="email" name="email" placeholder="your@email.com" autocomplete="email">
-                        <span class="field-hint">На него придёт чек об оплате</span>
+                        <span class="field-hint">На нього надійде чек про оплату</span>
                     </div>
 
                     <div class="order-summary" id="order-summary">
                         <div class="summary-row">
-                            <span>UC Package</span>
+                            <span>UC Пакет</span>
                             <span id="summary-package">—</span>
                         </div>
                         <div class="summary-row">
@@ -110,11 +110,11 @@
                             <span id="summary-pubg">—</span>
                         </div>
                         <div class="summary-row">
-                            <span>Базовая цена</span>
+                            <span>Базова ціна</span>
                             <span id="summary-base">—</span>
                         </div>
                         <div class="summary-row">
-                            <span>Чаевые (<span id="tip-percent">5</span>%)</span>
+                            <span>Чаєві (<span id="tip-percent">5</span>%)</span>
                             <span id="summary-tip">—</span>
                         </div>
                         <div class="summary-row promo-row hidden" id="promo-row">
@@ -122,13 +122,13 @@
                             <span id="summary-promo" class="discount">—</span>
                         </div>
                         <div class="summary-row total">
-                            <span>Итого</span>
+                            <span>Загалом</span>
                             <span id="summary-total">—</span>
                         </div>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-full btn-lg" id="submit-order-btn">
-                        Выбрать метод оплаты
+                        Обрати спосіб оплати
                     </button>
                 </form>
             </section>
@@ -138,8 +138,8 @@
                 <div class="modal-overlay"></div>
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h2>Выберите способ оплаты</h2>
-                        <button class="modal-close" id="modal-close" aria-label="Закрыть">×</button>
+                        <h2>Оберіть спосіб оплати</h2>
+                        <button class="modal-close" id="modal-close" aria-label="Закрити">×</button>
                     </div>
                     <div class="payment-methods" id="payment-methods">
                         <!-- Payment methods will be rendered here -->
@@ -150,18 +150,18 @@
             <!-- Order Status Screen -->
             <section class="screen hidden" id="status-screen">
                 <div class="screen-header">
-                    <h1>Статус заказа</h1>
+                    <h1>Статус замовлення</h1>
                     <p class="subtitle" id="status-subtitle"></p>
                 </div>
 
                 <div class="status-card" id="status-card">
                     <div class="status-icon" id="status-icon">⏳</div>
-                    <h2 class="status-title" id="status-title">Ожидание оплаты</h2>
-                    <p class="status-description" id="status-description">Оплатите заказ выбранным способом</p>
+                    <h2 class="status-title" id="status-title">Очікування оплати</h2>
+                    <p class="status-description" id="status-description">Оплатіть замовлення вибраним способом</p>
 
                     <div class="status-details">
                         <div class="detail-item">
-                            <span class="detail-label">Номер заказа</span>
+                            <span class="detail-label">Номер замовлення</span>
                             <span class="detail-value" id="detail-order-id">#—</span>
                         </div>
                         <div class="detail-item">
@@ -173,21 +173,21 @@
                             <span class="detail-value" id="detail-uc">—</span>
                         </div>
                         <div class="detail-item">
-                            <span class="detail-label">Сумма</span>
+                            <span class="detail-label">Сума</span>
                             <span class="detail-value" id="detail-amount">—</span>
                         </div>
                         <div class="detail-item">
-                            <span class="detail-label">Способ оплаты</span>
+                            <span class="detail-label">Спосіб оплати</span>
                             <span class="detail-value" id="detail-provider">—</span>
                         </div>
                     </div>
 
                     <div class="status-actions" id="status-actions">
                         <button class="btn btn-primary btn-full" id="pay-btn" style="display: none;">
-                            Оплатить сейчас
+                            Оплатити зараз
                         </button>
                         <button class="btn btn-secondary btn-full" id="copy-id-btn">
-                            Скопировать ID заказа
+                            Скопіювати ID замовлення
                         </button>
                     </div>
 
@@ -195,28 +195,28 @@
                         <div class="timeline-item active" data-status="pending">
                             <div class="timeline-dot"></div>
                             <div class="timeline-content">
-                                <span class="timeline-label">Создан</span>
+                                <span class="timeline-label">Створено</span>
                                 <span class="timeline-time" id="time-pending">—</span>
                             </div>
                         </div>
                         <div class="timeline-item" data-status="paid">
                             <div class="timeline-dot"></div>
                             <div class="timeline-content">
-                                <span class="timeline-label">Оплачен</span>
+                                <span class="timeline-label">Оплачено</span>
                                 <span class="timeline-time" id="time-paid">—</span>
                             </div>
                         </div>
                         <div class="timeline-item" data-status="delivering">
                             <div class="timeline-dot"></div>
                             <div class="timeline-content">
-                                <span class="timeline-label">Выдача</span>
+                                <span class="timeline-label">Видача</span>
                                 <span class="timeline-time" id="time-delivering">—</span>
                             </div>
                         </div>
                         <div class="timeline-item" data-status="delivered">
                             <div class="timeline-dot"></div>
                             <div class="timeline-content">
-                                <span class="timeline-label">Выдан</span>
+                                <span class="timeline-label">Видано</span>
                                 <span class="timeline-time" id="time-delivered">—</span>
                             </div>
                         </div>
