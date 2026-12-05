@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0d1b2a">
+    <title>Заказ # — UC Shop</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <div class="header-left">
+                <span class="logo">🎮 UC Shop</span>
+            </div>
+            <div class="header-right">
+                <button class="btn-icon" onclick="window.Telegram.WebApp.close()" aria-label="Закрыть">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <main class="main">
+            <section class="screen active" id="status-screen">
+                <div class="screen-header">
+                    <h1>Статус заказа</h1>
+                    <p class="subtitle" id="status-subtitle">Загрузка...</p>
+                </div>
+
+                <div class="status-card" id="status-card">
+                    <div class="status-icon" id="status-icon">⏳</div>
+                    <h2 class="status-title" id="status-title">Загрузка статуса...</h2>
+                    <p class="status-description" id="status-description">Пожалуйста, подождите</p>
+
+                    <div class="status-details">
+                        <div class="detail-item">
+                            <span class="detail-label">Номер заказа</span>
+                            <span class="detail-value" id="detail-order-id">#—</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">PUBG ID</span>
+                            <span class="detail-value" id="detail-pubg">—</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">UC</span>
+                            <span class="detail-value" id="detail-uc">—</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Сумма</span>
+                            <span class="detail-value" id="detail-amount">—</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Способ оплаты</span>
+                            <span class="detail-value" id="detail-provider">—</span>
+                        </div>
+                    </div>
+
+                    <div class="status-actions" id="status-actions">
+                        <button class="btn btn-primary btn-full" id="pay-btn" style="display: none;">
+                            Оплатить сейчас
+                        </button>
+                        <button class="btn btn-secondary btn-full" id="copy-id-btn">
+                            Скопировать ID заказа
+                        </button>
+                        <button class="btn btn-secondary btn-full" id="open-app-btn">
+                            Открыть в приложении
+                        </button>
+                    </div>
+
+                    <div class="status-timeline" id="status-timeline">
+                        <div class="timeline-item active" data-status="pending">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-content">
+                                <span class="timeline-label">Создан</span>
+                                <span class="timeline-time" id="time-pending">—</span>
+                            </div>
+                        </div>
+                        <div class="timeline-item" data-status="paid">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-content">
+                                <span class="timeline-label">Оплачен</span>
+                                <span class="timeline-time" id="time-paid">—</span>
+                            </div>
+                        </div>
+                        <div class="timeline-item" data-status="delivering">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-content">
+                                <span class="timeline-label">Выдача</span>
+                                <span class="timeline-time" id="time-delivering">—</span>
+                            </div>
+                        </div>
+                        <div class="timeline-item" data-status="delivered">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-content">
+                                <span class="timeline-label">Выдан</span>
+                                <span class="timeline-time" id="time-delivered">—</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <div class="toast-container" id="toast-container"></div>
+    </div>
+
+    <script>
+        // Minimal order status page - shares logic with app.js
+        const tg = window.Telegram.WebApp;
+        let API_BASE = '';
+        let pollInterval = null;
+        let currentOrderId = null;
+        let orderData = null;
+
+        const els = {
+            statusSubtitle: document.getElementById('status-subtitle'),
+            statusIcon: document.getElementById('status-icon'),
+            statusTitle: document.getElementById('status-title'),
+            statusDescription: document.getElementById('status-description'),
+            detailOrderId: document.getElementById('detail-order-id'),
+            detailPubg: document.getElementById('detail-pubg'),
+            detailUc: document.getElementById('detail-uc'),
+            detailAmount: document.getElementById('detail-amount'),
+            detailProvider: document.getElementById('detail-provider'),
+            payBtn: document.getElementById('pay-btn'),
+            copyIdBtn: document.getElementById('copy-id-btn'),
+            openAppBtn: document.getElementById('open-app-btn'),
+            timePending: document.getElementById('time-pending'),
+            timePaid: document.getElementById('time-paid'),
+            timeDelivering: document.getElementById('time-delivering'),
+            timeDelivered: document.getElementById('time-delivered'),
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            tg.expand();
+            tg.setHeaderColor('#0d1b2a');
+
+            // Determine API base
+            API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:8000' : window.location.origin;
+
+            // Get order ID from URL
+            const pathParts = window.location.pathname.split('/');
+            currentOrderId = parseInt(pathParts[pathParts.length - 1], 10);
+
+            if (!currentOrderId || isNaN(currentOrderId)) {
+                showToast('Неверный ID заказа', 'error');
+                return;
+            }
+
+            els.statusSubtitle.textContent = `Заказ #${currentOrderId}`;
+            await loadOrderStatus();
+            setupEventListeners();
+            startPolling();
+
+            tg.ready();
+        });
+
+        function setupEventListeners() {
+            els.payBtn.addEventListener('click', () => {
+                if (orderData?.payment_url) {
+                    tg.openLink(orderData.payment_url);
+                }
+            });
+
+            els.copyIdBtn.addEventListener('click', () => {
+                navigator.clipboard.writeText(`#${currentOrderId}`).then(() => {
+                    showToast('ID заказа скопирован', 'success');
+                }).catch(() => showToast('Не удалось скопировать', 'error'));
+            });
+
+            els.openAppBtn.addEventListener('click', () => {
+                // Open main Mini App
+                tg.openLink(window.location.origin + '/app');
+            });
+        }
+
+        async function loadOrderStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/api/orders/${currentOrderId}`);
+                if (!response.ok) {
+                    if (response.status === 404) throw new Error('Заказ не найден');
+                    throw new Error('Ошибка загрузки');
+                }
+
+                orderData = await response.json();
+                updateUI(orderData);
+            } catch (error) {
+                showToast(error.message, 'error');
+                els.statusTitle.textContent = 'Ошибка загрузки';
+                els.statusDescription.textContent = error.message;
+            }
+        }
+
+        function updateUI(order) {
+            orderData = order;
+
+            els.detailOrderId.textContent = `#${order.id}`;
+            els.detailPubg.textContent = order.pubg_id;
+            els.detailUc.textContent = `${order.quantity} UC`;
+            els.detailAmount.textContent = `${order.total_amount.toFixed(2)} UAH`;
+            els.detailProvider.textContent = order.payment_provider?.toUpperCase() || '—';
+
+            updateStatusUI(order.status);
+        }
+
+        function updateStatusUI(status) {
+            const statusConfig = {
+                pending: { icon: '⏳', title: 'Ожидание оплаты', desc: 'Оплатите заказ выбранным способом', showPayBtn: !!orderData?.payment_url },
+                paid: { icon: '✅', title: 'Оплачено!', desc: 'Админ получит уведомление и вышлет UC в течение 5–30 минут', showPayBtn: false },
+                delivering: { icon: '🚀', title: 'Выдача UC...', desc: 'Админ выполняет пополнение вашего счёта', showPayBtn: false },
+                delivered: { icon: '🎉', title: 'UC зачислены!', desc: 'Проверьте баланс в игре. Спасибо за покупку!', showPayBtn: false },
+                failed: { icon: '❌', title: 'Ошибка', desc: 'Оплата не прошла или заказ отменён.', showPayBtn: !!orderData?.payment_url },
+                cancelled: { icon: '🚫', title: 'Отменён', desc: 'Заказ был отменён.', showPayBtn: false }
+            };
+
+            const config = statusConfig[status] || statusConfig.pending;
+
+            els.statusIcon.textContent = config.icon;
+            els.statusTitle.textContent = config.title;
+            els.statusDescription.textContent = config.desc;
+            els.payBtn.style.display = config.showPayBtn ? 'flex' : 'none';
+
+            // Update timeline
+            const statuses = ['pending', 'paid', 'delivering', 'delivered'];
+            const currentIndex = statuses.indexOf(status);
+
+            statuses.forEach((s, i) => {
+                const item = document.querySelector(`.timeline-item[data-status="${s}"]`);
+                if (!item) return;
+                item.classList.remove('active', 'completed');
+                if (i < currentIndex) item.classList.add('completed');
+                else if (i === currentIndex) item.classList.add('active');
+            });
+
+            // Update timestamp
+            const now = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+            const timeEl = document.getElementById(`time-${status}`);
+            if (timeEl) timeEl.textContent = now;
+        }
+
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+
+            pollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`${API_BASE}/api/orders/${currentOrderId}`);
+                    if (!response.ok) return;
+
+                    const order = await response.json();
+                    if (order.status !== orderData?.status) {
+                        updateUI(order);
+
+                        if (['delivered', 'failed', 'cancelled'].includes(order.status)) {
+                            clearInterval(pollInterval);
+                            pollInterval = null;
+
+                            if (order.status === 'delivered') {
+                                tg.HapticFeedback?.notificationOccurred?.('success');
+                            } else if (order.status === 'failed') {
+                                tg.HapticFeedback?.notificationOccurred?.('error');
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.error('Polling error:', e);
+                }
+            }, 5000);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+
+            const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+
+            toast.innerHTML = `
+                <span class="toast-icon">${icons[type]}</span>
+                <span class="toast-message">${message}</span>
+                <button class="toast-close" onclick="this.parentElement.remove()">×</button>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideInRight 0.3s ease reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Handle back button
+        tg.BackButton.onClick(() => tg.close());
+        tg.BackButton.show();
+    </script>
+</body>
+</html>

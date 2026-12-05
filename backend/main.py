@@ -1,0 +1,194 @@
+from fastapi import FastAPI, Request, Header, HTTPException, Depends, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from contextlib import asynccontextmanager
+import logging
+from backend.database import init_db, get_db
+from backend.models import OrderStatus, PaymentProvider
+from backend.schemas import (
+    ProductResponse, OrderCreate, OrderResponse, OrderStatusResponse,
+    PaymentCreate, PaymentResponse, WebhookResponse, AdminConfirmRequest, HealthResponse
+)
+from backend.services import OrderService, PaymentService
+from sqlalchemy.ext.asyncio import AsyncSession
+from typing import List, Optional
+from backend.config import settings
+
+logging.basicConfig(level=logging.INFO if settings.DEBUG else logging.WARNING)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    logger.info("Database initialized")
+    yield
+    logger.info("Shutting down")
+
+
+app = FastAPI(
+    title="UC Bot API",
+    description="Backend for PUBG Mobile UC Shop Telegram Mini App",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# Mount static files for Mini App
+app.mount("/static", StaticFiles(directory="miniapp"), name="static")
+
+
+# Dependency for admin secret verification
+async def verify_admin_secret(secret: str = Header(..., alias="X-Admin-Secret")):
+    if secret != settings.ADMIN_WEBHOOK_SECRET:
+        raise HTTPException(status_code=401, detail="Invalid admin secret")
+    return True
+
+
+# Health check
+@app.get("/health", response_model=HealthResponse)
+async def health_check():
+    return HealthResponse(status="ok", timestamp=__import__("datetime").datetime.utcnow())
+
+
+# Catalog
+@app.get("/api/catalog", response_model=List[ProductResponse])
+async def get_catalog(db: AsyncSession = Depends(get_db)):
+    """Get list of available UC packages."""
+    service = OrderService(db)
+    products = await service.get_products(active_only=True)
+    return products
+
+
+# Orders
+@app.post("/api/orders", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
+async def create_order(order_data: OrderCreate, db: AsyncSession = Depends(get_db)):
+    """Create a new order."""
+    service = OrderService(db)
+    try:
+        order = await service.create_order(
+            product_id=order_data.product_id,
+            pubg_id=order_data.pubg_id,
+            quantity=order_data.quantity,
+            tip=order_data.tip,
+            promo_code=order_data.promo_code,
+            email=order_data.email
+        )
+        return order
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/orders/{order_id}", response_model=OrderStatusResponse)
+async def get_order_status(order_id: int, db: AsyncSession = Depends(get_db)):
+    """Get order status for polling."""
+    service = OrderService(db)
+    order = await service.get_order(order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    return OrderStatusResponse(
+        id=order.id,
+        status=order.status,
+        payment_url=order.payment_url,
+        admin_confirmed=order.admin_confirmed
+    )
+
+
+@app.post("/api/orders/{order_id}/pay", response_model=PaymentResponse)
+async def create_payment(
+    order_id: int,
+    payment_data: PaymentCreate,
+    db: AsyncSession = Depends(get_db)
+):
+    """Create payment for order."""
+    # Build return and webhook URLs
+    base_url = settings.MINI_APP_URL or "http://localhost:8000"
+    return_url = f"{base_url}/order/{order_id}?status=return"
+    webhook_url = f"{base_url}/api/webhooks/{payment_data.provider.value}"
+
+    service = PaymentService(db)
+    try:
+        payment_url, payment_id = await service.create_payment(
+            order_id=order_id,
+            provider=payment_data.provider,
+            return_url=return_url,
+            webhook_url=webhook_url
+        )
+        return PaymentResponse(payment_url=payment_url, payment_id=payment_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Payment creation error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to create payment")
+
+
+# Webhooks
+@app.post("/api/webhooks/{provider}", response_model=WebhookResponse)
+async def payment_webhook(
+    provider: PaymentProvider,
+    request: Request,
+    db: AsyncSession = Depends(get_db)
+):
+    """Handle payment provider webhooks."""
+    payload = await request.json()
+    headers = dict(request.headers)
+
+    service = PaymentService(db)
+    success, order, error = await service.process_webhook(provider, payload, headers)
+
+    if not success:
+        logger.warning(f"Webhook verification failed for {provider}: {error}")
+        return WebhookResponse(success=False, message=error)
+
+    # If payment successful, notify admin via bot (will be implemented in bot)
+    if order and order.status == OrderStatus.PAID:
+        logger.info(f"Order {order.id} paid, notifying admin")
+        # TODO: Send notification to admin via bot
+
+    return WebhookResponse(success=True, message="OK")
+
+
+# Admin
+@app.post("/api/admin/orders/{order_id}/confirm-delivery", response_model=OrderResponse)
+async def confirm_delivery(
+    order_id: int,
+    request: AdminConfirmRequest,
+    db: AsyncSession = Depends(get_db),
+    _: bool = Depends(verify_admin_secret)
+):
+    """Admin confirms UC delivery."""
+    service = OrderService(db)
+    try:
+        order = await service.confirm_delivery(order_id, admin_id="admin")
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+
+        # Attempt auto-delivery if configured
+        from backend.services import UCDeliveryService
+        delivery_service = UCDeliveryService(db)
+        await delivery_service.deliver_uc(order_id, admin_id="admin")
+
+        return order
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# Mini App entry point
+@app.get("/app", response_class=HTMLResponse)
+async def mini_app_entry(request: Request):
+    """Serve Mini App HTML."""
+    with open("miniapp/index.html", "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+@app.get("/order/{order_id}", response_class=HTMLResponse)
+async def order_page(order_id: int, request: Request, status: Optional[str] = None):
+    """Serve order status page."""
+    with open("miniapp/order.html", "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=settings.APP_HOST, port=settings.APP_PORT)
