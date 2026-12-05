@@ -45,6 +45,11 @@ async def verify_admin_secret(secret: str = Header(..., alias="X-Admin-Secret"))
     return True
 
 
+# Root route - redirect to Mini App
+@app.get("/")
+async def root_redirect():
+    return RedirectResponse(url="/app")
+
 # Health check
 @app.get("/health", response_model=HealthResponse)
 async def health_check():
