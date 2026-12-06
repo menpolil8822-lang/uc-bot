@@ -4,6 +4,13 @@ Database seeding script for UC Bot.
 
 Populates the database with demo UC packages.
 PRICES ARE PLACEHOLDERS - REPLACE WITH REAL PRICES FROM CLIENT BEFORE PRODUCTION.
+
+Midasbuy wholesale prices (approximate, for margin calculation):
+- 60 UC: ~25 UAH wholesale → sell at 35 UAH (profit 10 UAH, margin 40%)
+- 325 UC: ~135 UAH wholesale → sell at 165 UAH (profit 30 UAH, margin 22%)
+- 660 UC: ~260 UAH wholesale → sell at 320 UAH (profit 60 UAH, margin 23%)
+- 1800 UC: ~680 UAH wholesale → sell at 850 UAH (profit 170 UAH, margin 25%)
+- Custom: ~0.38 UAH per UC wholesale
 """
 
 import asyncio
@@ -19,7 +26,7 @@ from sqlalchemy import select
 
 
 async def seed_products():
-    """Seed demo UC packages."""
+    """Seed demo UC packages with Midasbuy cost and profit."""
     async with async_session_maker() as session:
         # Check if products already exist
         result = await session.execute(select(Product))
@@ -28,14 +35,16 @@ async def seed_products():
             print(f"Database already has {len(existing)} products. Skipping seed.")
             return
 
-        # Demo products - PRICES ARE PLACEHOLDERS
-        # TODO: Replace with real prices from client
+        # Demo products with Midasbuy wholesale cost and calculated profit
+        # PRICES ARE PLACEHOLDERS - REPLACE WITH REAL PRICES FROM CLIENT
         products = [
             Product(
                 uc_amount=60,
                 name="60 UC",
                 description="Мини пакет — для небольших покупок",
-                price_uah=35.00,  # PLACEHOLDER
+                price_uah=35.00,   # Sale price
+                cost_uah=25.00,    # Midasbuy wholesale
+                profit_uah=10.00,  # Profit per unit
                 is_custom=False,
                 is_active=True,
                 sort_order=1
@@ -44,7 +53,9 @@ async def seed_products():
                 uc_amount=325,
                 name="325 UC",
                 description="Популярный выбор — оптимальное соотношение цена/количество",
-                price_uah=165.00,  # PLACEHOLDER
+                price_uah=165.00,
+                cost_uah=135.00,
+                profit_uah=30.00,
                 is_custom=False,
                 is_active=True,
                 sort_order=2
@@ -53,7 +64,9 @@ async def seed_products():
                 uc_amount=660,
                 name="660 UC",
                 description="Выгодный пакет — с бонусом 60 UC",
-                price_uah=320.00,  # PLACEHOLDER
+                price_uah=320.00,
+                cost_uah=260.00,
+                profit_uah=60.00,
                 is_custom=False,
                 is_active=True,
                 sort_order=3
@@ -62,7 +75,9 @@ async def seed_products():
                 uc_amount=1800,
                 name="1800 UC",
                 description="Максимум выгоды — лучшая цена за 1 UC",
-                price_uah=850.00,  # PLACEHOLDER
+                price_uah=850.00,
+                cost_uah=680.00,
+                profit_uah=170.00,
                 is_custom=False,
                 is_active=True,
                 sort_order=4
@@ -71,7 +86,9 @@ async def seed_products():
                 uc_amount=1000,  # Base for calculation
                 name="Своё количество",
                 description="Введите нужное количество UC (от 60 до 10000)",
-                price_uah=500.00,  # PLACEHOLDER - price per 1000 UC for calculation
+                price_uah=500.00,   # Price per 1000 UC for calculation
+                cost_uah=380.00,    # Cost per 1000 UC
+                profit_uah=120.00,  # Profit per 1000 UC
                 is_custom=True,
                 min_uc=60,
                 max_uc=10000,
@@ -84,7 +101,7 @@ async def seed_products():
             session.add(product)
 
         await session.commit()
-        print(f"[OK] Seeded {len(products)} products")
+        print(f"[OK] Seeded {len(products)} products with Midasbuy cost/profit")
         print("[WARNING] Prices are PLACEHOLDERS! Replace with real prices from client.")
 
 

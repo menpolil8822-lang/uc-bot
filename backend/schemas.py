@@ -8,12 +8,17 @@ class ProductBase(BaseModel):
     uc_amount: int = Field(..., gt=0, description="UC amount")
     name: str = Field(..., max_length=100)
     description: Optional[str] = None
-    price_uah: float = Field(..., gt=0, description="Price in UAH")
+    price_uah: float = Field(..., gt=0, description="Sale price in UAH (client price)")
+    cost_uah: Optional[float] = Field(None, ge=0, description="Cost via Midasbuy in UAH (wholesale)")
+    profit_uah: Optional[float] = Field(None, description="Calculated profit per unit")
     is_custom: bool = False
     min_uc: Optional[int] = None
     max_uc: Optional[int] = None
     is_active: bool = True
     sort_order: int = 0
+    # Midasbuy fields
+    midasbuy_product_id: Optional[str] = Field(None, max_length=100, description="Midasbuy internal product ID")
+    midasbuy_url: Optional[str] = Field(None, max_length=500, description="Direct link to Midasbuy product")
 
 
 class ProductCreate(ProductBase):
@@ -24,12 +29,16 @@ class ProductUpdate(BaseModel):
     name: Optional[str] = Field(None, max_length=100)
     description: Optional[str] = None
     price_uah: Optional[float] = Field(None, gt=0)
+    cost_uah: Optional[float] = Field(None, ge=0)
     is_active: Optional[bool] = None
     sort_order: Optional[int] = None
+    midasbuy_product_id: Optional[str] = Field(None, max_length=100)
+    midasbuy_url: Optional[str] = Field(None, max_length=500)
 
 
 class ProductResponse(ProductBase):
     id: int
+    margin_percent: Optional[float] = None
     created_at: datetime
     updated_at: datetime
 
@@ -92,10 +101,14 @@ class OrderResponse(BaseModel):
     promo_code: Optional[str]
     email: Optional[str]
     total_amount: float
+    cost_amount: Optional[float] = None
+    profit_amount: Optional[float] = None
     status: OrderStatus
     payment_provider: Optional[PaymentProvider]
     payment_url: Optional[str]
     admin_confirmed: bool
+    midasbuy_status: Optional[str] = None
+    midasbuy_order_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

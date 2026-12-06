@@ -19,6 +19,7 @@ const state = {
     tab: 'regular',
     activeGame: 'pubg',
     cart: [],
+    paymentData: null,  // For payment screen
 };
 
 const els = {};
@@ -38,6 +39,7 @@ function cacheElements() {
     els.orderScreen = document.getElementById('order-screen');
     els.statusScreen = document.getElementById('status-screen');
     els.mainMenuScreen = document.getElementById('main-menu-screen');
+    els.paymentScreen = document.getElementById('payment-screen');
 
     // Catalog elements
     els.packagesGrid = document.getElementById('packages-grid');
@@ -81,6 +83,13 @@ function cacheElements() {
     els.paymentModal = document.getElementById('payment-modal');
     els.modalClose = document.getElementById('modal-close');
     els.paymentMethods = document.getElementById('payment-methods');
+
+    // Payment screen elements
+    els.paymentOrderId = document.getElementById('payment-order-id');
+    els.paymentOrderDetails = document.getElementById('payment-order-details');
+    els.paymentTotalAmount = document.getElementById('payment-total-amount');
+    els.paymentMethodsSelect = document.getElementById('payment-methods-select');
+    els.paymentCancelBtn = document.getElementById('payment-cancel-btn');
 
     // Status screen
     els.statusIcon = document.getElementById('status-icon');
@@ -134,17 +143,30 @@ function setupEventListeners() {
         });
     });
 
-    // Main menu buttons → catalog screen
-    document.querySelectorAll('.menu-btn').forEach(btn => {
+    // Main menu buttons - new structure
+    document.querySelectorAll('.menu-item-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const tab = btn.dataset.tab;
-            if (tab === 'regular') {
-                showScreen('catalog-screen');
-            } else if (tab === 'code') {
-                showScreen('cart-screen');
-            } else {
-                showScreen('catalog-screen');
+            const action = btn.dataset.action;
+            switch (action) {
+                case 'open-catalog':
+                    showScreen('catalog-screen');
+                    break;
+                case 'open-pubg':
+                    showScreen('catalog-screen');
+                    break;
+                case 'open-promos':
+                    showToast('Промокоды скоро будут доступны', 'info');
+                    break;
+                case 'open-referral':
+                    showToast('Реферальная программа скоро', 'info');
+                    break;
+                case 'open-bonuses':
+                    showToast('Бонусы за активность скоро', 'info');
+                    break;
+                default:
+                    showScreen('catalog-screen');
             }
+            try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
         });
     });
 
@@ -153,7 +175,7 @@ function setupEventListeners() {
         btn.addEventListener('click', () => {
             const tab = btn.dataset.tab;
             if (tab === 'home') {
-                showScreen('catalog-screen');
+                showScreen('main-menu-screen');
             } else if (tab === 'games') {
                 showScreen('catalog-screen');
             } else if (tab === 'vpn') {
@@ -194,6 +216,13 @@ function setupEventListeners() {
     // Payment modal
     els.modalClose.addEventListener('click', closePaymentModal);
     els.paymentModal.querySelector('.modal-overlay').addEventListener('click', closePaymentModal);
+
+    // Payment screen
+    if (els.paymentCancelBtn) {
+        els.paymentCancelBtn.addEventListener('click', () => {
+            showScreen('status-screen');
+        });
+    }
 
     els.payBtn.addEventListener('click', () => {
         if (state.orderData?.payment_url) tg.openLink(state.orderData.payment_url);
@@ -687,7 +716,8 @@ async function handleOrderSubmit(e) {
         updateCartUI();
         updateCartBadge();
 
-        openPaymentModal(order);
+        // Show payment screen with payment method selection
+        showPaymentScreen(order.id);
     } catch (error) {
         showToast(error.message, 'error');
     } finally {
@@ -776,6 +806,142 @@ function showStatusScreen(orderId) {
     els.statusSubtitle.textContent = `Заказ #${orderId}`;
     updateStatusUI(state.orderData?.status || 'pending');
 }
+
+// ===================================
+// Payment Screen Functions
+// ===================================
+function showPaymentScreen(orderId) {
+    showScreen('payment-screen');
+
+    if (!state.orderData) return;
+
+    const order = state.orderData;
+
+    // Order ID
+    els.paymentOrderId.textContent = `#${order.id}`;
+
+    // Order details
+    const totalUc = state.cart.length > 0
+        ? state.cart.reduce((sum, item) => sum + item.uc_amount * item.quantity, 0)
+        : order.quantity;
+
+    const itemsHtml = state.cart.length > 0
+        ? state.cart.map(item => `
+            <div class="payment-order-item">
+                <span class="payment-order-item-label">${item.name} × ${item.quantity}</span>
+                <span class="payment-order-item-value">${formatPrice(item.price_uah * item.quantity)} ₴</span>
+            </div>
+        `).join('')
+        : `
+            <div class="payment-order-item">
+                <span class="payment-order-item-label">${order.quantity} UC</span>
+                <span class="payment-order-item-value">${formatPrice(order.total_amount)} ₴</span>
+            </div>
+        `;
+
+    els.paymentOrderDetails.innerHTML = `
+        <div class="payment-order-item">
+            <span class="payment-order-item-label">PUBG ID</span>
+            <span class="payment-order-item-value">${order.pubg_id}</span>
+        </div>
+        ${itemsHtml}
+    `;
+
+    // Total amount
+    els.paymentTotalAmount.textContent = `${formatPrice(order.total_amount)} ₴`;
+    els.paymentBtnAmount.textContent = `${formatPrice(order.total_amount)} ₴`;
+
+    // Render payment method options
+    renderPaymentMethods(order.total_amount);
+}
+
+function renderPaymentMethods(amount) {
+    if (!els.paymentMethodsSelect) return;
+
+    const methods = [
+        {
+            id: 'liqpay',
+            name: 'Банковская карта (LiqPay)',
+            desc: 'Visa / Mastercard / Google Pay / Apple Pay',
+            icon: '💳',
+        },
+        {
+            id: 'monobank',
+            name: 'Монобанк',
+            desc: 'Оплата через приложение Монобанк',
+            icon: '🏦',
+        },
+        {
+            id: 'fondy',
+            name: 'Карта (Fondy)',
+            desc: 'Visa / Mastercard через Fondy',
+            icon: '💳',
+        },
+        {
+            id: 'wayforpay',
+            name: 'WayForPay',
+            desc: 'Карта, Google Pay, Apple Pay',
+            icon: '💳',
+        },
+        {
+            id: 'nowpayments',
+            name: 'Криптовалюта',
+            desc: 'USDT, BTC, ETH и другие',
+            icon: '₿',
+        },
+    ];
+
+    els.paymentMethodsSelect.innerHTML = methods.map(method => `
+        <div class="payment-method-option" data-provider="${method.id}">
+            <div class="payment-method-option-icon">${method.icon}</div>
+            <div class="payment-method-option-info">
+                <div class="payment-method-option-name">${method.name}</div>
+                <div class="payment-method-option-desc">${method.desc}</div>
+            </div>
+            <span class="payment-method-option-arrow">›</span>
+        </div>
+    `).join('');
+
+    // Add click handlers
+    els.paymentMethodsSelect.querySelectorAll('.payment-method-option').forEach(el => {
+        el.addEventListener('click', () => {
+            const provider = el.dataset.provider;
+            selectPaymentMethod(provider, state.currentOrderId);
+        });
+    });
+}
+
+async function selectPaymentMethod(provider, orderId) {
+    try {
+        showToast('Создание платежа...', 'info');
+
+        const response = await fetch(`${API_BASE}/api/orders/${orderId}/pay`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider })
+        });
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.detail || 'Ошибка создания платежа');
+        }
+
+        const payment = await response.json();
+        state.orderData.payment_url = payment.payment_url;
+        state.orderData.payment_id = payment.payment_id;
+        state.orderData.payment_provider = provider;
+
+        showStatusScreen(orderId);
+        startStatusPolling(orderId);
+
+        // Open payment URL in Telegram Web App
+        tg.openLink(payment.payment_url);
+    } catch (error) {
+        showToast(error.message, 'error');
+        showStatusScreen(orderId);
+    }
+}
+
 
 function updateStatusUI(status) {
     const statusConfig = {

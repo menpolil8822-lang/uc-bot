@@ -47,19 +47,37 @@ class Product(Base):
     uc_amount = Column(Integer, nullable=False, index=True)
     name = Column(String(100), nullable=False)
     description = Column(Text, nullable=True)
-    price_uah = Column(Float, nullable=False)  # Price in UAH
+    price_uah = Column(Float, nullable=False)  # Sale price in UAH (client price)
+    cost_uah = Column(Float, nullable=True)  # Cost via Midasbuy in UAH (wholesale)
+    profit_uah = Column(Float, nullable=True)  # Calculated profit per unit = price_uah - cost_uah
     is_custom = Column(Boolean, default=False)  # Custom amount package
     min_uc = Column(Integer, nullable=True)  # For custom packages
     max_uc = Column(Integer, nullable=True)  # For custom packages
     is_active = Column(Boolean, default=True)
     sort_order = Column(Integer, default=0)
+    # Midasbuy-specific fields
+    midasbuy_product_id = Column(String(100), nullable=True)  # Midasbuy internal product ID
+    midasbuy_url = Column(String(500), nullable=True)  # Direct link to Midasbuy product
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     orders = relationship("Order", back_populates="product")
 
+    @property
+    def margin_percent(self) -> float:
+        """Calculate margin percentage."""
+        if self.cost_uah and self.cost_uah > 0:
+            return ((self.price_uah - self.cost_uah) / self.cost_uah) * 100
+        return 0.0
+
+    def calculate_profit(self) -> float:
+        """Calculate profit per unit."""
+        if self.cost_uah:
+            return self.price_uah - self.cost_uah
+        return 0.0
+
     def __repr__(self):
-        return f"<Product(id={self.id}, uc={self.uc_amount}, price={self.price_uah})>"
+        return f"<Product(id={self.id}, uc={self.uc_amount}, price={self.price_uah}, cost={self.cost_uah}, profit={self.profit_uah})>"
 
 
 class PromoCode(Base):
@@ -103,7 +121,9 @@ class Order(Base):
     tip = Column(Float, default=0)
     promo_code = Column(String(50), nullable=True)
     email = Column(String(255), nullable=True)
-    total_amount = Column(Float, nullable=False)  # Final amount in UAH
+    total_amount = Column(Float, nullable=False)  # Final amount in UAH (client paid)
+    cost_amount = Column(Float, nullable=True)  # Total cost via Midasbuy in UAH
+    profit_amount = Column(Float, nullable=True)  # Total profit for this order
     items_json = Column(Text, nullable=True)  # Cart items snapshot (JSON)
     status = Column(Enum(OrderStatus), default=OrderStatus.PENDING, index=True)
     payment_provider = Column(Enum(PaymentProvider), nullable=True)
@@ -111,6 +131,10 @@ class Order(Base):
     payment_url = Column(String(500), nullable=True)  # URL for redirect
     admin_confirmed = Column(Boolean, default=False)
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    # Midasbuy fulfillment fields
+    midasbuy_status = Column(String(50), nullable=True)  # queued, processing, completed, failed
+    midasbuy_order_id = Column(String(100), nullable=True)  # Midasbuy order reference
+    midasbuy_notes = Column(Text, nullable=True)  # Admin notes for fulfillment
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -118,7 +142,7 @@ class Order(Base):
     user = relationship("User", back_populates="orders", foreign_keys=[user_id], primaryjoin="User.id == Order.user_id")
 
     def __repr__(self):
-        return f"<Order(id={self.id}, pubg_id={self.pubg_id}, status={self.status})>"
+        return f"<Order(id={self.id}, pubg_id={self.pubg_id}, status={self.status}, profit={self.profit_amount})>"
 
 
 class PaymentLog(Base):

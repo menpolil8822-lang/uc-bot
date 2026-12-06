@@ -74,8 +74,8 @@ class OrderService:
         product: Product,
         quantity: Optional[int],
         tip_percent: float
-    ) -> Tuple[float, int]:
-        """Return (base_price, effective_quantity) for one cart position."""
+    ) -> Tuple[float, int, float]:
+        """Return (base_price, effective_quantity, cost_price) for one cart position."""
         if product.is_custom:
             if not quantity:
                 raise ValueError("Quantity required for custom package")
@@ -86,13 +86,16 @@ class OrderService:
             per_uc = product.price_uah / product.uc_amount
             base_price = per_uc * quantity
             effective_qty = quantity
+            # Cost proportional to UC amount
+            cost_price = (product.cost_uah / product.uc_amount) * quantity if product.cost_uah else 0
         else:
             quantity = product.uc_amount
             base_price = product.price_uah
             effective_qty = product.uc_amount
+            cost_price = product.cost_uah if product.cost_uah else 0
 
         tip_amount = base_price * (tip_percent / 100)
-        return base_price + tip_amount, effective_qty
+        return base_price + tip_amount, effective_qty, cost_price
 
     async def create_order(
         self,
@@ -110,23 +113,27 @@ class OrderService:
         # --- Cart mode: multiple positions ---
         if items:
             position_totals = []
+            position_costs = []
             snapshot_items = []
             for item in items:
                 prod = await self.get_product(item["product_id"])
                 if not prod:
                     raise ValueError(f"Product not found: {item['product_id']}")
-                position_total, effective_qty = await self._calculate_position_total(
+                position_total, effective_qty, position_cost = await self._calculate_position_total(
                     prod, item.get("quantity"), tip
                 )
                 position_totals.append(position_total)
+                position_costs.append(position_cost)
                 snapshot_items.append({
                     "product_id": prod.id,
                     "uc_amount": effective_qty,
                     "name": prod.name,
                     "price_uah": round(position_total, 2),
+                    "cost_uah": round(position_cost, 2) if position_cost else None,
                 })
 
             base_sum = sum(position_totals)
+            cost_sum = sum(position_costs) if position_costs else 0
             promo = None
             if promo_code:
                 promo = await self.validate_promo_code(promo_code)
@@ -134,6 +141,8 @@ class OrderService:
                     base_sum = promo.apply_discount(base_sum)
 
             total_amount = max(0, base_sum)
+            # Profit = client paid - cost (after promo discount)
+            profit_amount = total_amount - cost_sum if cost_sum else None
 
             order = Order(
                 product_id=items[0]["product_id"],
@@ -143,9 +152,12 @@ class OrderService:
                 promo_code=promo_code if promo else None,
                 email=email,
                 total_amount=total_amount,
+                cost_amount=cost_sum if cost_sum else None,
+                profit_amount=profit_amount,
                 status=OrderStatus.PENDING,
                 user_id=user_id,
                 items_json=json.dumps(snapshot_items, ensure_ascii=False),
+                midasbuy_status="queued",  # Awaiting Midasbuy fulfillment
             )
         else:
             # --- Single product mode (backward compatible) ---
@@ -156,6 +168,8 @@ class OrderService:
             total_amount, promo = await self.calculate_order_total(
                 product, quantity, tip, promo_code
             )
+            cost_amount = product.cost_uah if product.cost_uah else None
+            profit_amount = total_amount - cost_amount if cost_amount else None
 
             order = Order(
                 product_id=product_id,
@@ -165,9 +179,12 @@ class OrderService:
                 promo_code=promo_code if promo else None,
                 email=email,
                 total_amount=total_amount,
+                cost_amount=cost_amount,
+                profit_amount=profit_amount,
                 status=OrderStatus.PENDING,
                 user_id=user_id,
                 items_json=None,
+                midasbuy_status="queued",
             )
 
         self.session.add(order)
@@ -365,8 +382,19 @@ class PaymentService:
             await OrderService(self.session).update_order_status(
                 verification.order_id, OrderStatus.PAID, verification.payment_id
             )
-            # Notify admin about paid order
-            # This will be handled by the bot service
+            # Notify admin about paid order with profit info
+            from bot.main import notify_admin_new_order
+            from bot.config import bot_settings
+            updated_order = await OrderService(self.session).get_order(verification.order_id)
+            if updated_order:
+                profit = updated_order.profit_amount or 0
+                await notify_admin_new_order(
+                    order_id=updated_order.id,
+                    pubg_id=updated_order.pubg_id,
+                    uc_amount=updated_order.quantity,
+                    amount=updated_order.total_amount,
+                    profit=profit
+                )
         elif verification.status == "failed":
             await OrderService(self.session).mark_failed(
                 verification.order_id, "Payment failed"

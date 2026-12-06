@@ -17,21 +17,64 @@
             </h1>
         </div>
 
-        <!-- Main Menu Screen -->
+        <!-- Main Menu Screen - Restructured per requirements -->
         <section class="screen" id="main-menu-screen">
-            <div class="menu" id="main-menu">
-                <button class="menu-btn" data-tab="regular">UC по ID</button>
-                <button class="menu-btn" data-tab="code">Купить КОД</button>
-                <button class="menu-btn" data-tab="popularity">Популярність</button>
-                <button class="menu-btn" data-tab="mystery">Ящики Ледник</button>
-                <button class="menu-btn" data-tab="bentley">Машинки «Bentley»</button>
-                <button class="menu-btn" data-tab="x-cost">X-Костюм «Миравікс»</button>
-                <button class="menu-btn" data-tab="prime">Prime / Prime Plus</button>
-                <button class="menu-btn" data-tab="crystal">Кристал мiф. кузиниц</button>
-                <button class="menu-btn" data-tab="nabor">Наборы «Подаєм»</button>
-                <button class="menu-btn" data-tab="baba">Бабочка, Меч, Керамбит</button>
-                <button class="menu-btn" data-tab="card">Керамбит Карта 1650P</button>
-                <button class="menu-btn" data-tab="clan">Клан 10 LVL 1190P</button>
+            <div class="menu-sections">
+                <!-- Section 1: Catalog -->
+                <div class="menu-section">
+                    <h3 class="menu-section-title">Каталог</h3>
+                    <div class="menu-grid" id="main-menu-catalog">
+                        <button class="menu-item-btn" data-action="open-catalog">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3v12M5 10h14M5 16h14M8 6h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/>
+                            </svg>
+                            <span>Открыть весь ассортимент</span>
+                        </button>
+                        <button class="menu-item-btn" data-action="open-pubg">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <polyline points="18 20 12 12 6 20"/>
+                            </svg>
+                            <span>Товары PUBG</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Section 2: Promos -->
+                <div class="menu-section">
+                    <h3 class="menu-section-title">Акции</h3>
+                    <div class="menu-grid" id="main-menu-promos">
+                        <button class="menu-item-btn" data-action="open-promos">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2L3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-9-5z"/>
+                            </svg>
+                            <span>Промокоды</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Section 3: Referrals / Earn -->
+                <div class="menu-section">
+                    <h3 class="menu-section-title">Заработок</h3>
+                    <div class="menu-grid" id="main-menu-earn">
+                        <button class="menu-item-btn" data-action="open-referral">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                            <span>Пригласи друга — получи UC</span>
+                        </button>
+                        <button class="menu-item-btn" data-action="open-bonuses">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            <span>Бонусы за активность</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -321,6 +364,44 @@
                                 <span class="timeline-time" id="time-delivered">—</span>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============ PAYMENT PAGE ============ -->
+            <section class="screen" id="payment-screen">
+                <div class="payment-header">
+                    <div class="payment-brand">
+                        <h1 class="payment-brand-title">VENDETTA UC SHOP
+                            <span class="payment-brand-sub">24/7</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <div class="payment-content">
+                    <!-- Order summary card -->
+                    <div class="payment-order-card">
+                        <div class="payment-order-header">
+                            <span class="payment-order-label">Заказ</span>
+                            <span class="payment-order-id" id="payment-order-id">#—</span>
+                        </div>
+                        <div class="payment-order-details" id="payment-order-details">
+                            <!-- Rendered by app.js -->
+                        </div>
+                        <div class="payment-total-row">
+                            <span class="payment-total-label">К оплате</span>
+                            <span class="payment-total-amount" id="payment-total-amount">— ₴</span>
+                        </div>
+                    </div>
+
+                    <!-- Payment method selection -->
+                    <div class="payment-methods-select" id="payment-methods-select">
+                        <!-- Rendered by app.js -->
+                    </div>
+
+                    <div class="payment-footer">
+                        <p class="payment-note">После оплаты UC зачислятся на счёт в течение 5–30 минут</p>
+                        <button class="btn btn-secondary btn-full" id="payment-cancel-btn">Отменить и вернуться</button>
                     </div>
                 </div>
             </section>

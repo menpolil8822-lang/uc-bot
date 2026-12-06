@@ -211,7 +211,7 @@ async def callback_config_needed(callback: CallbackQuery):
 
 
 # Admin notifications
-async def notify_admin_new_order(order_id: int, pubg_id: str, uc_amount: int, amount: float):
+async def notify_admin_new_order(order_id: int, pubg_id: str, uc_amount: int, amount: float, profit: float = 0):
     """Send notification to admin about new paid order."""
     if not bot_settings.ADMIN_CHAT_ID:
         logger.warning("ADMIN_CHAT_ID not configured, skipping admin notification")
@@ -222,9 +222,11 @@ async def notify_admin_new_order(order_id: int, pubg_id: str, uc_amount: int, am
             f"🔔 <b>Новый оплаченный заказ #{order_id}</b>\n\n"
             f"👤 PUBG ID: <code>{pubg_id}</code>\n"
             f"💎 UC: {uc_amount}\n"
-            f"💰 Сумма: {amount:.2f} UAH\n\n"
-            f"⚡ Выполните пополнение и подтвердите выдачу:"
+            f"💰 Сумма клиента: {amount:.2f} UAH\n"
         )
+        if profit > 0:
+            text += f"💵 Прибыль: {profit:.2f} UAH\n"
+        text += f"\n⚡ Выполните пополнение через Midasbuy и подтвердите выдачу:"
 
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
