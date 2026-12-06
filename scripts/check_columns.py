@@ -1,4 +1,14 @@
+#!/usr/bin/env python3
+"""
+Check database columns.
+"""
 import asyncio
+import sys
+import os
+
+# Add backend to path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+
 from sqlalchemy import text
 from backend.database import init_db, async_session_maker
 
