@@ -980,29 +980,32 @@ input.success { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-
    =================================== */
 .menu {
     display: flex;
-    gap: 8px;
-    margin-bottom: 16px;
+    gap: 6px;
+    margin-bottom: 10px;
+    justify-content: center;
 }
 
 .menu-btn {
     flex: 1;
-    padding: 12px 8px;
+    padding: 10px 6px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     color: var(--text-secondary);
     font-family: var(--font-ui);
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
     cursor: pointer;
     transition: all 0.18s var(--ease);
-    text-align: center;
+    white-space: nowrap;
 }
 
 .menu-btn:hover {
     border-color: var(--accent);
     color: var(--accent);
     background: var(--accent-dim);
+    transform: translateY(-1px);
 }
 
 .menu-btn.active {
@@ -1010,15 +1013,17 @@ input.success { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-
     color: var(--text-inverse);
     background: var(--accent-bright);
     box-shadow: var(--glow-accent);
+    transform: translateY(-1px);
 }
 
 .menu-item {
-    padding: 10px 0;
+    padding: 8px 0;
     text-align: center;
-    font-size: 0.8125rem;
-    color: var(--text-secondary);
+    font-size: 0.7rem;
+    color: var(--text-muted);
     cursor: pointer;
-    transition: color 0.18s var(--ease);
+    transition: all 0.18s var(--ease);
+    white-space: nowrap;
 }
 
 .menu-item:hover {
@@ -1028,6 +1033,7 @@ input.success { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-
 .menu-item.active {
     color: var(--accent-bright);
     font-weight: 700;
+    color: var(--text-primary);
 }
 
 .nav-btn {

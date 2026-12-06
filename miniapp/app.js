@@ -134,7 +134,7 @@ function setupEventListeners() {
         });
     });
 
-    // Main menu buttons
+    // Main menu buttons → catalog screen
     document.querySelectorAll('.menu-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const tab = btn.dataset.tab;
@@ -142,28 +142,8 @@ function setupEventListeners() {
                 showScreen('catalog-screen');
             } else if (tab === 'code') {
                 showScreen('cart-screen');
-            } else if (tab === 'popularity') {
-                showScreen('catalog-screen');
-            } else if (tab === 'mystery') {
-                showScreen('catalog-screen');
-            } else if (tab === 'bentley') {
-                showScreen('catalog-screen');
-            } else if (tab === 'x-cost') {
-                showScreen('catalog-screen');
-            } else if (tab === 'prime') {
-                showScreen('catalog-screen');
-            } else if (tab === 'crystal') {
-                showScreen('catalog-screen');
-            } else if (tab === 'nabor') {
-                showScreen('catalog-screen');
-            } else if (tab === 'baba') {
-                showScreen('catalog-screen');
-            } else if (tab === 'card') {
-                showScreen('catalog-screen');
-            } else if (tab === 'clan') {
-                showScreen('catalog-screen');
             } else {
-                showToast(`Раздел "${btn.textContent.trim()}" скоро будет доступен`, 'info');
+                showScreen('catalog-screen');
             }
         });
     });
