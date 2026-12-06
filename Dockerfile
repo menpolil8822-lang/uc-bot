@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-ARG CACHE_BUST=2
+ARG CACHE_BUST=3
 
 WORKDIR /app
 
