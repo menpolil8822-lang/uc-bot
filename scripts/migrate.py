@@ -26,7 +26,7 @@ async def run_migration():
 
             columns_to_add = {
                 'orders': [
-                    ('items_json', 'JSON'),
+                    ('items_json', 'JSONB'),
                     ('cost_amount', 'NUMERIC(10,2)'),
                     ('profit_amount', 'NUMERIC(10,2)'),
                     ('midasbuy_status', "VARCHAR(20) DEFAULT 'queued'"),
@@ -55,7 +55,7 @@ async def run_migration():
 
             columns_to_add = {
                 'orders': [
-                    ('items_json', 'JSON'),
+                    ('items_json', 'JSONB'),
                     ('cost_amount', 'NUMERIC(10,2)'),
                     ('profit_amount', 'NUMERIC(10,2)'),
                     ('midasbuy_status', "VARCHAR(20) DEFAULT 'queued'"),

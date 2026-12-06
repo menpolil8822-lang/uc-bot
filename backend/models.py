@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, BigInteger, String, Float, Boolean, DateTime, Enum, ForeignKey, Text, Index
+    Column, Integer, BigInteger, String, Float, Boolean, DateTime, Enum, ForeignKey, Text, Index, JSON
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -124,7 +124,7 @@ class Order(Base):
     total_amount = Column(Float, nullable=False)  # Final amount in UAH (client paid)
     cost_amount = Column(Float, nullable=True)  # Total cost via Midasbuy in UAH
     profit_amount = Column(Float, nullable=True)  # Total profit for this order
-    items_json = Column(Text, nullable=True)  # Cart items snapshot (JSON)
+    items_json = Column(JSON, nullable=True)  # Cart items snapshot (JSON)
     status = Column(Enum(OrderStatus), default=OrderStatus.PENDING, index=True)
     payment_provider = Column(Enum(PaymentProvider), nullable=True)
     payment_id = Column(String(100), nullable=True)  # External payment ID
