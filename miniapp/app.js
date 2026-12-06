@@ -849,7 +849,6 @@ function showPaymentScreen(orderId) {
 
     // Total amount
     els.paymentTotalAmount.textContent = `${formatPrice(order.total_amount)} ₴`;
-    els.paymentBtnAmount.textContent = `${formatPrice(order.total_amount)} ₴`;
 
     // Render payment method options
     renderPaymentMethods(order.total_amount);

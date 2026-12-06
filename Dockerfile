@@ -18,4 +18,4 @@ EXPOSE 8000
 
 ENV START_CMD="uvicorn backend.main:app --host 0.0.0.0 --port 8000"
 ENV RUN_SEED="true"
-CMD ["sh", "-c", "if [ \"$RUN_SEED\" = \"true\" ]; then python scripts/seed_db.py; fi && python scripts/migrate_add_user_id.py && exec $START_CMD"]
+CMD ["sh", "-c", "if [ \"$RUN_SEED\" = \"true\" ]; then python scripts/seed_db.py; fi && python scripts/migrate_add_user_id.py && python scripts/migrate.py && exec $START_CMD"]
