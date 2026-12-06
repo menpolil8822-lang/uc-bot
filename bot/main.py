@@ -45,7 +45,38 @@ def get_web_app_keyboard() -> InlineKeyboardMarkup:
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    """Handle /start command."""
+    """Handle /start command with referral support."""
+    # Extract referrer from deep link parameter
+    referrer_id = None
+    if message.text and len(message.text.split()) > 1:
+        param = message.text.split()[1]
+        if param.startswith("ref_"):
+            try:
+                referrer_id = int(param[4:])
+            except ValueError:
+                pass
+
+    # Create or update user in backend
+    user_data = {
+        "id": message.from_user.id,
+        "username": message.from_user.username,
+        "first_name": message.from_user.first_name,
+        "last_name": message.from_user.last_name,
+        "language_code": message.from_user.language_code,
+    }
+    if referrer_id and referrer_id != message.from_user.id:
+        user_data["referrer_id"] = referrer_id
+
+    try:
+        base_url = bot_settings.MINI_APP_URL.replace('/app', '')
+        await http_client.post(
+            f"{base_url}/api/users/upsert",
+            json=user_data,
+            headers={"X-Admin-Secret": bot_settings.ADMIN_WEBHOOK_SECRET}
+        )
+    except Exception as e:
+        logger.warning(f"Failed to sync user: {e}")
+
     welcome_text = (
         "🎮 <b>Добро пожаловать в магазин UC для PUBG Mobile!</b>\n\n"
         "Здесь вы можете быстро и безопасно купить UC (Unknown Cash) "

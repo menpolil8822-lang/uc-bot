@@ -11,6 +11,7 @@ from backend.schemas import (
     PaymentCreate, PaymentResponse, WebhookResponse, AdminConfirmRequest, HealthResponse
 )
 from backend.services import OrderService, PaymentService
+from backend.payments import PaymentProviderNotConfigured
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from backend.config import settings
@@ -54,6 +55,72 @@ async def root_redirect():
 @app.get("/health", response_model=HealthResponse)
 async def health_check():
     return HealthResponse(status="ok", timestamp=__import__("datetime").datetime.utcnow())
+
+
+# Users
+@app.post("/api/users/upsert")
+async def upsert_user(user_data: dict, db: AsyncSession = Depends(get_db)):
+    """Create or update user (for referral tracking)."""
+    from backend.models import User
+    from sqlalchemy import select
+
+    user_id = user_data.get("id")
+    if not user_id:
+        raise HTTPException(status_code=400, detail="User ID required")
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+
+    if user:
+        # Update existing user
+        if user_data.get("username") is not None:
+            user.username = user_data["username"]
+        if user_data.get("first_name") is not None:
+            user.first_name = user_data["first_name"]
+        if user_data.get("last_name") is not None:
+            user.last_name = user_data["last_name"]
+        if user_data.get("language_code") is not None:
+            user.language_code = user_data["language_code"]
+        # Only set referrer if not already set
+        if user_data.get("referrer_id") and not user.referrer_id:
+            user.referrer_id = user_data["referrer_id"]
+    else:
+        # Create new user
+        user = User(
+            id=user_id,
+            username=user_data.get("username"),
+            first_name=user_data.get("first_name"),
+            last_name=user_data.get("last_name"),
+            language_code=user_data.get("language_code"),
+            referrer_id=user_data.get("referrer_id"),
+        )
+        db.add(user)
+
+    await db.commit()
+    return {"status": "ok", "user_id": user_id}
+
+
+@app.get("/api/users/{user_id}")
+async def get_user(user_id: int, db: AsyncSession = Depends(get_db)):
+    """Get user by ID."""
+    from backend.models import User
+    from sqlalchemy import select
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {
+        "id": user.id,
+        "username": user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "language_code": user.language_code,
+        "referrer_id": user.referrer_id,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+    }
 
 
 # Catalog
@@ -191,6 +258,21 @@ async def create_payment(
             webhook_url=webhook_url
         )
         return PaymentResponse(payment_url=payment_url, payment_id=payment_id)
+    except PaymentProviderNotConfigured as e:
+        provider_name = e.provider.value.upper()
+        # Friendly messages for each provider
+        messages = {
+            "LIQPAY": "Оплата картой (LiqPay) временно недоступна. Обратитесь к администратору для настройки.",
+            "NOWPAYMENTS": "Криптовалютная оплата временно недоступна. Обратитесь к администратору.",
+            "WAYFORPAY": "WayForPay временно недоступен.",
+            "FONDY": "Fondy временно недоступен.",
+            "MONOBANK": "Монобанк временно недоступен.",
+            "CRYPTOCLOUD": "CryptoCloud временно недоступен.",
+        }
+        raise HTTPException(
+            status_code=503,
+            detail=messages.get(provider_name, f"Способ оплаты {provider_name} не настроен. Обратитесь к администратору.")
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:

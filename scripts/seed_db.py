@@ -10,6 +10,8 @@ Midasbuy wholesale prices (approximate, for margin calculation):
 - 325 UC: ~135 UAH wholesale → sell at 165 UAH (profit 30 UAH, margin 22%)
 - 660 UC: ~260 UAH wholesale → sell at 320 UAH (profit 60 UAH, margin 23%)
 - 1800 UC: ~680 UAH wholesale → sell at 850 UAH (profit 170 UAH, margin 25%)
+- 3850 UC: ~1400 UAH wholesale → sell at 1800 UAH (profit 400 UAH, margin 29%)
+- 8100 UC: ~2900 UAH wholesale → sell at 3600 UAH (profit 700 UAH, margin 28%)
 - Custom: ~0.38 UAH per UC wholesale
 """
 
@@ -83,6 +85,28 @@ async def seed_products():
                 sort_order=4
             ),
             Product(
+                uc_amount=3850,
+                name="3850 UC",
+                description="Мега пакет — максимальная выгода для постоянных игроков",
+                price_uah=1800.00,
+                cost_uah=1400.00,
+                profit_uah=400.00,
+                is_custom=False,
+                is_active=True,
+                sort_order=5
+            ),
+            Product(
+                uc_amount=8100,
+                name="8100 UC",
+                description="Ультра пакет — для кланов и стримеров",
+                price_uah=3600.00,
+                cost_uah=2900.00,
+                profit_uah=700.00,
+                is_custom=False,
+                is_active=True,
+                sort_order=6
+            ),
+            Product(
                 uc_amount=1000,  # Base for calculation
                 name="Своё количество",
                 description="Введите нужное количество UC (от 60 до 10000)",
@@ -93,7 +117,7 @@ async def seed_products():
                 min_uc=60,
                 max_uc=10000,
                 is_active=True,
-                sort_order=5
+                sort_order=7
             ),
         ]
 

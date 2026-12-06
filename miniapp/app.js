@@ -11,7 +11,7 @@ const state = {
     customUcAmount: null,
     promoCode: null,
     promoDiscount: 0,
-    tipPercent: 5,
+    tipPercent: 0,
     orderData: null,
     currentOrderId: null,
     pollInterval: null,
@@ -20,6 +20,7 @@ const state = {
     activeGame: 'pubg',
     cart: [],
     paymentData: null,  // For payment screen
+    customProduct: null,
 };
 
 const els = {};
@@ -40,6 +41,7 @@ function cacheElements() {
     els.statusScreen = document.getElementById('status-screen');
     els.mainMenuScreen = document.getElementById('main-menu-screen');
     els.paymentScreen = document.getElementById('payment-screen');
+    els.profileScreen = document.getElementById('profile-screen');
 
     // Catalog elements
     els.packagesGrid = document.getElementById('packages-grid');
@@ -91,6 +93,15 @@ function cacheElements() {
     els.paymentMethodsSelect = document.getElementById('payment-methods-select');
     els.paymentCancelBtn = document.getElementById('payment-cancel-btn');
 
+    // Profile screen elements
+    els.profileName = document.getElementById('profile-name');
+    els.profileId = document.getElementById('profile-id');
+    els.referralLink = document.getElementById('referral-link');
+    els.copyReferralBtn = document.getElementById('copy-referral-btn');
+    els.referralCount = document.getElementById('referral-count');
+    els.referralEarnings = document.getElementById('referral-earnings');
+    els.orderHistory = document.getElementById('order-history');
+
     // Status screen
     els.statusIcon = document.getElementById('status-icon');
     els.statusTitle = document.getElementById('status-title');
@@ -125,6 +136,17 @@ function setupEventListeners() {
         if (!card) return;
         selectProduct(parseInt(card.dataset.productId, 10));
     });
+
+    // Search back button
+    const searchBackBtn = document.querySelector('.search-back');
+    if (searchBackBtn) {
+        searchBackBtn.addEventListener('click', () => {
+            showScreen('main-menu-screen');
+            if (els.searchInput) els.searchInput.value = '';
+            state.search = '';
+            renderPackages();
+        });
+    }
 
     // Search
     if (els.searchInput) {
@@ -178,10 +200,8 @@ function setupEventListeners() {
                 showScreen('main-menu-screen');
             } else if (tab === 'games') {
                 showScreen('catalog-screen');
-            } else if (tab === 'vpn') {
-                showToast('VPN скоро будет доступен', 'info');
             } else if (tab === 'profile') {
-                showToast('Авторизация скоро будет доступна', 'info');
+                showProfileScreen();
             }
             els.navButtons.forEach(b => b.classList.toggle('active', b === btn));
         });
@@ -228,6 +248,11 @@ function setupEventListeners() {
         if (state.orderData?.payment_url) tg.openLink(state.orderData.payment_url);
     });
     els.copyIdBtn.addEventListener('click', copyOrderId);
+
+    // Profile screen
+    if (els.copyReferralBtn) {
+        els.copyReferralBtn.addEventListener('click', copyReferralLink);
+    }
 }
 
 function initTelegramWebApp() {
@@ -243,6 +268,116 @@ function initTelegramWebApp() {
         : window.location.origin;
 
     try { tg.ready(); } catch (e) { /* ignore */ }
+}
+
+// Profile screen functions
+async function showProfileScreen() {
+    showScreen('profile-screen');
+    await loadProfileData();
+}
+
+async function loadProfileData() {
+    const userId = getUserId();
+    if (!userId) {
+        els.profileName.textContent = 'Не авторизован';
+        els.profileId.textContent = 'ID: —';
+        return;
+    }
+
+    try {
+        const baseUrl = API_BASE.replace('/app', '');
+        // Fetch user info
+        const userResponse = await fetch(`${baseUrl}/api/users/${userId}`, {
+            headers: { 'X-Admin-Secret': window.tgInitData || '' }
+        });
+
+        if (userResponse.ok) {
+            const user = await userResponse.json();
+            els.profileName.textContent = user.first_name || user.username || 'Игрок';
+            els.profileId.textContent = `ID: ${userId}`;
+        } else {
+            els.profileName.textContent = 'Игрок';
+            els.profileId.textContent = `ID: ${userId}`;
+        }
+
+        // Build referral link
+        const referralLink = `${window.location.origin}/app?startapp=ref_${userId}`;
+        els.referralLink.value = referralLink;
+
+        // Fetch order history
+        await loadOrderHistory(userId);
+
+    } catch (error) {
+        console.error('Profile load error:', error);
+        els.profileName.textContent = 'Ошибка загрузки';
+        els.profileId.textContent = `ID: ${userId}`;
+    }
+}
+
+async function loadOrderHistory(userId) {
+    try {
+        const baseUrl = API_BASE.replace('/app', '');
+        const response = await fetch(`${baseUrl}/api/orders/user/${userId}`, {
+            headers: { 'X-Admin-Secret': window.tgInitData || '' }
+        });
+
+        if (!response.ok) {
+            els.orderHistory.innerHTML = '<div class="loading">Не удалось загрузить заказы</div>';
+            return;
+        }
+
+        const orders = await response.json();
+
+        if (!orders.length) {
+            els.orderHistory.innerHTML = '<div class="loading" style="text-align:center; padding: 40px;">Заказов пока нет</div>';
+            return;
+        }
+
+        // Update referral stats (placeholder - would need backend support)
+        els.referralCount.textContent = orders.filter(o => o.status === 'delivered').length;
+        els.referralEarnings.textContent = orders.reduce((sum, o) => sum + (o.profit_amount || 0), 0).toFixed(0);
+
+        els.orderHistory.innerHTML = orders.slice(0, 20).map(order => {
+            const statusClass = order.status;
+            const statusLabels = {
+                'pending': 'Ожидание',
+                'paid': 'Оплачен',
+                'delivering': 'Выдача',
+                'delivered': 'Выдан',
+                'failed': 'Ошибка',
+                'cancelled': 'Отменён'
+            };
+            return `
+                <div class="order-history-item">
+                    <div class="order-history-icon">🎮</div>
+                    <div class="order-history-info">
+                        <div class="order-history-id">Заказ #${order.id}</div>
+                        <div class="order-history-details">
+                            <span>${order.quantity} UC</span>
+                            <span>${order.total_amount.toFixed(2)} ₴</span>
+                            <span>${new Date(order.created_at).toLocaleDateString('ru-RU')}</span>
+                        </div>
+                    </div>
+                    <span class="order-history-status ${statusClass}">${statusLabels[order.status] || order.status}</span>
+                </div>
+            `;
+        }).join('');
+
+    } catch (error) {
+        console.error('Order history load error:', error);
+        els.orderHistory.innerHTML = '<div class="loading">Ошибка загрузки</div>';
+    }
+}
+
+function copyReferralLink() {
+    if (!els.referralLink) return;
+    els.referralLink.select();
+    els.referralLink.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(els.referralLink.value).then(() => {
+        showToast('Реферальная ссылка скопирована!', 'success');
+    }).catch(() => {
+        showToast('Не удалось скопировать', 'error');
+    });
 }
 
 async function loadCatalog() {
@@ -349,6 +484,7 @@ function updateCustomPackageUI() {
     els.customUcInput.max = product.max_uc || 10000;
     els.customUcInput.placeholder = `от ${product.min_uc || 60} до ${product.max_uc || 10000}`;
     state.customProduct = product;
+    // Also set state.customProduct for use in other functions
 }
 
 function handleCustomUcInput(e) {
@@ -730,7 +866,7 @@ function openPaymentModal(order) {
     els.paymentMethods.innerHTML = '';
 
     const methods = [
-        { id: 'liqpay', name: 'Банковская карта', desc: 'Visa / Mastercard / Google Pay / Apple Pay', icon: '💳', provider: 'liqpay' },
+        { id: 'liqpay', name: 'Банковская карта', desc: 'Visa / Mastercard / Google Pay / Apple Pay · UAH', icon: '💳', provider: 'liqpay', recommended: true },
         { id: 'monobank', name: 'Монобанк', desc: 'Оплата через приложение Монобанк', icon: '🏦', provider: 'monobank' },
         { id: 'fondy', name: 'Карта (Fondy)', desc: 'Visa / Mastercard через Fondy', icon: '💳', provider: 'fondy' },
         { id: 'wayforpay', name: 'WayForPay', desc: 'Карта, Google Pay, Apple Pay', icon: '💳', provider: 'wayforpay' },
@@ -739,9 +875,10 @@ function openPaymentModal(order) {
 
     methods.forEach(method => {
         const el = document.createElement('div');
-        el.className = 'payment-method';
+        el.className = `payment-method${method.recommended ? ' recommended' : ''}`;
         el.dataset.provider = method.provider;
         el.innerHTML = `
+            ${method.recommended ? '<span class="payment-method-recommended">Рекомендуем</span>' : ''}
             <div class="payment-method-icon">${method.icon}</div>
             <div class="payment-method-info">
                 <div class="payment-method-name">${method.name}</div>
@@ -775,6 +912,11 @@ async function selectPaymentMethod(provider, orderId) {
 
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
+
+            // Handle specific error codes
+            if (response.status === 503) {
+                throw new Error(error.detail || 'Этот способ оплаты временно недоступен. Попробуйте другой.');
+            }
             throw new Error(error.detail || 'Ошибка создания платежа');
         }
 
@@ -860,9 +1002,10 @@ function renderPaymentMethods(amount) {
     const methods = [
         {
             id: 'liqpay',
-            name: 'Банковская карта (LiqPay)',
-            desc: 'Visa / Mastercard / Google Pay / Apple Pay',
+            name: 'Банковская карта',
+            desc: 'Visa / Mastercard / Google Pay / Apple Pay · UAH',
             icon: '💳',
+            recommended: true,
         },
         {
             id: 'monobank',
@@ -891,7 +1034,8 @@ function renderPaymentMethods(amount) {
     ];
 
     els.paymentMethodsSelect.innerHTML = methods.map(method => `
-        <div class="payment-method-option" data-provider="${method.id}">
+        <div class="payment-method-option${method.recommended ? ' recommended' : ''}" data-provider="${method.id}">
+            ${method.recommended ? '<span class="payment-method-recommended">Рекомендуем</span>' : ''}
             <div class="payment-method-option-icon">${method.icon}</div>
             <div class="payment-method-option-info">
                 <div class="payment-method-option-name">${method.name}</div>
@@ -922,6 +1066,11 @@ async function selectPaymentMethod(provider, orderId) {
 
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
+
+            // Handle specific error codes
+            if (response.status === 503) {
+                throw new Error(error.detail || 'Этот способ оплаты временно недоступен. Попробуйте другой.');
+            }
             throw new Error(error.detail || 'Ошибка создания платежа');
         }
 

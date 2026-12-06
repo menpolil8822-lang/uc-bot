@@ -16,6 +16,7 @@ class User(Base):
     first_name = Column(String(100), nullable=True)
     last_name = Column(String(100), nullable=True)
     language_code = Column(String(10), nullable=True)
+    referrer_id = Column(BigInteger, nullable=True, index=True)  # Referrer user ID
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
