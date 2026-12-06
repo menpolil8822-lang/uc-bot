@@ -59,6 +59,11 @@ class PromoCodeResponse(PromoCodeBase):
         from_attributes = True
 
 
+class OrderItemCreate(BaseModel):
+    product_id: int
+    quantity: Optional[int] = None  # For custom packages
+
+
 class OrderCreate(BaseModel):
     product_id: int
     pubg_id: str = Field(..., pattern=r"^\d{5,12}$", description="PUBG ID: 5-12 digits")
@@ -67,6 +72,7 @@ class OrderCreate(BaseModel):
     promo_code: Optional[str] = Field(None, max_length=50)
     email: Optional[EmailStr] = None
     user_id: Optional[int] = None  # Telegram user ID
+    items: Optional[List[OrderItemCreate]] = None  # Cart: multiple positions
 
     @field_validator('quantity')
     @classmethod

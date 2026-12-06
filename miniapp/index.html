@@ -16,6 +16,23 @@
                 <span class="brand-sub">24/7</span>
             </h1>
         </div>
+
+        <!-- Main Menu -->
+        <div class="menu" id="main-menu">
+            <button class="menu-btn" data-tab="regular">UC по ID</button>
+            <button class="menu-btn" data-tab="code">Купить КОД</button>
+            <button class="menu-btn" data-tab="popularity">Популярність</button>
+            <button class="menu-btn" data-tab="mystery">Ящики Ледник</button>
+            <button class="menu-btn" data-tab="bentley">Машинки «Bentley»</button>
+            <button class="menu-btn" data-tab="x-cost">X-Костюм «Миравікс»</button>
+            <button class="menu-btn" data-tab="prime">Prime / Prime Plus</button>
+            <button class="menu-btn" data-tab="crystal">Кристал мiф. кузиниц</button>
+            <button class="menu-btn" data-tab="nabor">Наборы «Подаєм»</button>
+            <button class="menu-btn" data-tab="baba">Бабочка, Меч, Керамбит</button>
+            <button class="menu-btn" data-tab="card">Керамбит Карта 1650P</button>
+            <button class="menu-btn" data-tab="clan">Клан 10 LVL 1190P</button>
+        </div>
+
         <!-- Top bar -->
         <header class="header">
             <div class="header-left">
@@ -68,8 +85,6 @@
                         <div class="game-card-art">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
-                                <circle cx="7" cy="17" r="2"/>
-                                <circle cx="17" cy="17" r="2"/>
                             </svg>
                         </div>
                         <span class="game-card-name">Bentley</span>
@@ -87,7 +102,6 @@
                         <div class="game-card-art">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 2L3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-9-5z"/>
-                                <path d="M9 12l2 2 4-4"/>
                             </svg>
                         </div>
                         <span class="game-card-name">Кеви Легенд</span>
@@ -128,9 +142,47 @@
                     </button>
                 </div>
 
+                <!-- Menu -->
+                <div class="menu-container" id="menu-container">
+                    <div class="menu-item" data-tab="regular" data-label="Обычные UC">Обычные UC</div>
+                    <div class="menu-item" data-tab="code" data-label="Купить КОД">Купить КОД</div>
+                    <div class="menu-item" data-tab="popularity" data-label="Популярність">Популярність</div>
+                    <div class="menu-item" data-tab="mystery" data-label="Ящики Ледник">Ящики Ледник</div>
+                    <div class="menu-item" data-tab="bentley" data-label="Машинки «Bentley»">Машинки «Bentley»</div>
+                    <div class="menu-item" data-tab="x-cost" data-label="X-Костюм «Миравікс»">X-Костюм «Миравікс»</div>
+                    <div class="menu-item" data-tab="prime" data-label="Prime / Prime Plus">Prime / Prime Plus</button>
+                    <div class="menu-item" data-tab="crystal" data-label="Кристал мiф. кузиниц">Кристал мiф. кузиниц</div>
+                    <div class="menu-item" data-tab="nabor" data-label="Наборы «Подаєм»">Наборы «Подаєм»</div>
+                    <div class="menu-item" data-tab="baba" data-label="Бабочка, Меч, Керамбит">Бабочка, Меч, Керамбит</button>
+                    <div class="menu-item" data-tab="card" data-label="Керамбит Карта 1650P">Керамбит Карта 1650P</div>
+                    <div class="menu-item" data-tab="clan" data-label="Клан 10 LVL 1190P">Клан 10 LVL 1190P</div>
+                </div>
+
                 <!-- Packages -->
                 <div class="packages-grid" id="packages-grid">
                     <!-- Rendered by app.js -->
+                </div>
+            </section>
+
+            <!-- ============ CART ============ -->
+            <section class="screen" id="cart-screen">
+                <div class="screen-header">
+                    <h1>Корзина</h1>
+                    <p class="subtitle">Выбранные позиции</p>
+                </div>
+                <div class="cart-empty" id="cart-empty">
+                    <div class="empty-icon">🛒</div>
+                    <p>Товаров нет</p>
+                </div>
+                <div class="cart-items" id="cart-items">
+                    <!-- Rendered by app.js -->
+                </div>
+                <div class="cart-footer">
+                    <div class="cart-total">
+                        <span>Итого</span>
+                        <span id="cart-total-amount">0 ₴</span>
+                    </div>
+                    <button class="btn btn-primary btn-full btn-lg" id="cart-checkout-btn">Оформить заказ</button>
                 </div>
             </section>
 
@@ -163,10 +215,10 @@
                         <label for="tip">Чаевые (опционально)</label>
                         <div class="tip-selector">
                             <button type="button" class="tip-btn" data-tip="0">0%</button>
-                            <button type="button" class="tip-btn active" data-tip="5">5%</button>
-                            <button type="button" class="tip-btn" data-tip="10">10%</button>
-                            <button type="button" class="tip-btn" data-tip="15">15%</button>
-                            <input type="number" id="tip" name="tip" value="5" min="0" max="100" step="1" class="tip-custom" placeholder="Свой %">
+            <button type="button" class="tip-btn active" data-tip="5">5%</button>
+            <button type="button" class="tip-btn" data-tip="10">10%</button>
+            <button type="button" class="tip-btn" data-tip="15">15%</button>
+            <input type="number" id="tip" name="tip" value="5" min="0" max="100" step="1" class="tip-custom" placeholder="Свой %">
                         </div>
                         <span class="field-hint">Процент от суммы заказа</span>
                     </div>
@@ -241,7 +293,7 @@
                         </div>
                         <div class="detail-item">
                             <span class="detail-label">Способ оплаты</span>
-                            <span class="detail-value" id="detail-provider">—</span>
+            <span class="detail-value" id="detail-provider">—</span>
                         </div>
                     </div>
 
@@ -288,21 +340,52 @@
             </section>
         </main>
 
-        <!-- Payment method modal -->
-        <div class="modal hidden" id="payment-modal">
-            <div class="modal-overlay"></div>
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2>Выберите способ оплаты</h2>
-                    <button class="modal-close" id="modal-close" aria-label="Закрыть">×</button>
-                </div>
-                <div class="payment-methods" id="payment-methods"></div>
-            </div>
-        </div>
-
-        <!-- Toast Container -->
-        <div class="toast-container" id="toast-container"></div>
+        <!-- Bottom navigation -->
+        <nav class="bottom-nav">
+            <button class="nav-btn active" data-tab="home">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    <polyline points="9 22 9 12 15 12 15 22"/>
+                </svg>
+                <span>Главная</span>
+            </button>
+            <button class="nav-btn" data-tab="games">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="18 20 12 12 6 20"/>
+                </svg>
+                <span>Все игры</span>
+            </button>
+            <button class="nav-btn" data-tab="vpn">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M21 2l-2 2m-7.68 5.08a2 2 0 0 0-1.24 2.11l1.53 7.7a2 2 0 0 0 1.66 2.45l-2.06-1.33m-7.68 5.94a2 2 0 0 1-2.06.87l1.15 5.83a2 2 0 0 1-2.06 2.43l-1.53-7.7a2 2 0 0 1-1.24-2.12L2 22l10-10L2 2z"/>
+                </svg>
+                <span>VPN</span>
+            </button>
+            <button class="nav-btn" data-tab="profile">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M8 14s1.66-5 4-5 5 1.66 5 4-1.66 5-4 5H6a2 2 0 0 1-2-2z"/>
+                </svg>
+                <span>Войти</span>
+            </button>
+        </nav>
     </div>
+
+    <!-- Payment method modal -->
+    <div class="modal hidden" id="payment-modal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Выберите способ оплаты</h2>
+                <button class="modal-close" id="modal-close" aria-label="Закрыть">×</button>
+            </div>
+            <div class="payment-methods" id="payment-methods"></div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container"></div>
 
     <script src="/static/app.js"></script>
 </body>

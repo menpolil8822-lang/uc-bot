@@ -1,11 +1,12 @@
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from typing import Optional, List
+from typing import Optional, List, Tuple
 from datetime import datetime
 from backend.models import Order, Product, PromoCode, OrderStatus, PaymentProvider, AdminActionLog
 from backend.payments import get_provider, PaymentProviderNotConfigured
 from backend.config import settings
+import json
 import logging
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,31 @@ class OrderService:
 
         return max(0, total), promo
 
+    async def _calculate_position_total(
+        self,
+        product: Product,
+        quantity: Optional[int],
+        tip_percent: float
+    ) -> Tuple[float, int]:
+        """Return (base_price, effective_quantity) for one cart position."""
+        if product.is_custom:
+            if not quantity:
+                raise ValueError("Quantity required for custom package")
+            if product.min_uc and quantity < product.min_uc:
+                raise ValueError(f"Minimum UC amount is {product.min_uc}")
+            if product.max_uc and quantity > product.max_uc:
+                raise ValueError(f"Maximum UC amount is {product.max_uc}")
+            per_uc = product.price_uah / product.uc_amount
+            base_price = per_uc * quantity
+            effective_qty = quantity
+        else:
+            quantity = product.uc_amount
+            base_price = product.price_uah
+            effective_qty = product.uc_amount
+
+        tip_amount = base_price * (tip_percent / 100)
+        return base_price + tip_amount, effective_qty
+
     async def create_order(
         self,
         product_id: int,
@@ -76,39 +102,73 @@ class OrderService:
         tip: float,
         promo_code: Optional[str],
         email: Optional[str],
-        user_id: Optional[int] = None
+        user_id: Optional[int] = None,
+        items: Optional[List[dict]] = None,
     ) -> Order:
-        """Create a new order."""
-        product = await self.get_product(product_id)
-        if not product:
-            raise ValueError("Product not found")
+        """Create a new order (supports single product or cart)."""
 
-        # Validate quantity for custom products
-        if product.is_custom:
-            if not quantity:
-                raise ValueError("Quantity required for custom package")
-            if product.min_uc and quantity < product.min_uc:
-                raise ValueError(f"Minimum UC amount is {product.min_uc}")
-            if product.max_uc and quantity > product.max_uc:
-                raise ValueError(f"Maximum UC amount is {product.max_uc}")
+        # --- Cart mode: multiple positions ---
+        if items:
+            position_totals = []
+            snapshot_items = []
+            for item in items:
+                prod = await self.get_product(item["product_id"])
+                if not prod:
+                    raise ValueError(f"Product not found: {item['product_id']}")
+                position_total, effective_qty = await self._calculate_position_total(
+                    prod, item.get("quantity"), tip
+                )
+                position_totals.append(position_total)
+                snapshot_items.append({
+                    "product_id": prod.id,
+                    "uc_amount": effective_qty,
+                    "name": prod.name,
+                    "price_uah": round(position_total, 2),
+                })
+
+            base_sum = sum(position_totals)
+            promo = None
+            if promo_code:
+                promo = await self.validate_promo_code(promo_code)
+                if promo:
+                    base_sum = promo.apply_discount(base_sum)
+
+            total_amount = max(0, base_sum)
+
+            order = Order(
+                product_id=items[0]["product_id"],
+                pubg_id=pubg_id,
+                quantity=sum(s["uc_amount"] for s in snapshot_items),
+                tip=tip,
+                promo_code=promo_code if promo else None,
+                email=email,
+                total_amount=total_amount,
+                status=OrderStatus.PENDING,
+                user_id=user_id,
+                items_json=json.dumps(snapshot_items, ensure_ascii=False),
+            )
         else:
-            quantity = product.uc_amount
+            # --- Single product mode (backward compatible) ---
+            product = await self.get_product(product_id)
+            if not product:
+                raise ValueError("Product not found")
 
-        total_amount, promo = await self.calculate_order_total(
-            product, quantity, tip, promo_code
-        )
+            total_amount, promo = await self.calculate_order_total(
+                product, quantity, tip, promo_code
+            )
 
-        order = Order(
-            product_id=product_id,
-            pubg_id=pubg_id,
-            quantity=quantity,
-            tip=tip,
-            promo_code=promo_code if promo else None,
-            email=email,
-            total_amount=total_amount,
-            status=OrderStatus.PENDING,
-            user_id=user_id,
-        )
+            order = Order(
+                product_id=product_id,
+                pubg_id=pubg_id,
+                quantity=quantity,
+                tip=tip,
+                promo_code=promo_code if promo else None,
+                email=email,
+                total_amount=total_amount,
+                status=OrderStatus.PENDING,
+                user_id=user_id,
+                items_json=None,
+            )
 
         self.session.add(order)
         await self.session.flush()

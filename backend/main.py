@@ -66,6 +66,39 @@ async def get_catalog(db: AsyncSession = Depends(get_db)):
 
 
 # Orders
+# Promo code validation
+@app.post("/api/orders/validate-promo")
+async def validate_promo_code(
+    payload: dict,
+    db: AsyncSession = Depends(get_db)
+):
+    """Validate a promo code and return discount amount."""
+    code = (payload or {}).get("code", "").strip().upper()
+    product_id = (payload or {}).get("product_id")
+    if not code:
+        raise HTTPException(status_code=400, detail="Укажите промокод")
+
+    service = OrderService(db)
+    promo = await service.validate_promo_code(code)
+    if not promo:
+        raise HTTPException(status_code=400, detail="Неверный или неактивный промокод")
+
+    # Compute discount on the product base price if product_id provided
+    discount_amount = 0.0
+    if product_id is not None:
+        product = await service.get_product(int(product_id))
+        if product:
+            base = product.price_uah
+            discount_amount = base - promo.apply_discount(base)
+
+    return {
+        "code": promo.code,
+        "discount_amount": round(discount_amount, 2),
+        "discount_percent": promo.discount_percent,
+        "discount_fixed": promo.discount_fixed,
+    }
+
+
 @app.post("/api/orders", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
 async def create_order(order_data: OrderCreate, db: AsyncSession = Depends(get_db)):
     """Create a new order."""
@@ -78,7 +111,8 @@ async def create_order(order_data: OrderCreate, db: AsyncSession = Depends(get_d
             tip=order_data.tip,
             promo_code=order_data.promo_code,
             email=order_data.email,
-            user_id=order_data.user_id
+            user_id=order_data.user_id,
+            items=[i.model_dump() for i in order_data.items] if order_data.items else None,
         )
         return order
     except ValueError as e:

@@ -104,6 +104,7 @@ class Order(Base):
     promo_code = Column(String(50), nullable=True)
     email = Column(String(255), nullable=True)
     total_amount = Column(Float, nullable=False)  # Final amount in UAH
+    items_json = Column(Text, nullable=True)  # Cart items snapshot (JSON)
     status = Column(Enum(OrderStatus), default=OrderStatus.PENDING, index=True)
     payment_provider = Column(Enum(PaymentProvider), nullable=True)
     payment_id = Column(String(100), nullable=True)  # External payment ID
