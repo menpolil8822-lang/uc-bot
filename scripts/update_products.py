@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""
+Update existing products with Midasbuy cost/profit data.
+"""
+import asyncio
+import sys
+import os
+
+# Add backend to path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+
+from backend.database import init_db, async_session_maker
+from backend.models import Product
+from sqlalchemy import select, update
+
+
+async def update_products():
+    """Update products with Midasbuy wholesale cost and profit."""
+    async with async_session_maker() as session:
+        # Update each product with Midasbuy data
+        updates = {
+            1: {"cost_uah": 25.00, "profit_uah": 10.00, "midasbuy_product_id": "PUBG_60UC", "midasbuy_url": "https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_60UC"},
+            2: {"cost_uah": 135.00, "profit_uah": 30.00, "midasbuy_product_id": "PUBG_325UC", "midasbuy_url": "https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_325UC"},
+            3: {"cost_uah": 260.00, "profit_uah": 60.00, "midasbuy_product_id": "PUBG_660UC", "midasbuy_url": "https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_660UC"},
+            4: {"cost_uah": 680.00, "profit_uah": 170.00, "midasbuy_product_id": "PUBG_1800UC", "midasbuy_url": "https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_1800UC"},
+            5: {"cost_uah": 380.00, "profit_uah": 120.00, "midasbuy_product_id": "PUBG_CUSTOM", "midasbuy_url": "https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_CUSTOM"},
+        }
+
+        for product_id, data in updates.items():
+            result = await session.execute(select(Product).where(Product.id == product_id))
+            product = result.scalar_one_or_none()
+            if product:
+                for key, value in data.items():
+                    setattr(product, key, value)
+                print(f"Updated product {product_id}: {data}")
+            else:
+                print(f"Product {product_id} not found")
+
+        await session.commit()
+        print("\nAll products updated successfully!")
+
+
+async def main():
+    print("[UPDATE] Initializing database...")
+    await init_db()
+    print("[UPDATE] Updating products with Midasbuy data...")
+    await update_products()
+    print("[UPDATE] Done!")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
