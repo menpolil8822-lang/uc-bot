@@ -223,7 +223,7 @@ async def get_order_status(order_id: int, db: AsyncSession = Depends(get_db)):
 
 
 @app.get("/api/orders/user/{user_id}")
-async def get_user_orders(user_id: int, db: AsyncSession = Depends(get_db), _: bool = Depends(verify_admin_secret)):
+async def get_user_orders(user_id: int, db: AsyncSession = Depends(get_db)):
     """Get orders for a specific Telegram user."""
     from sqlalchemy import select, desc
     from backend.models import Order

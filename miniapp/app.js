@@ -453,8 +453,7 @@ async function upsertUser() {
         await fetch(`${baseUrl}/api/users/upsert`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'X-Admin-Secret': window.tgInitData || ''
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(userData)
         });
@@ -469,9 +468,7 @@ async function loadUserStats() {
 
     try {
         const baseUrl = API_BASE.replace('/app', '');
-        const response = await fetch(`${baseUrl}/api/orders/user/${userId}`, {
-            headers: { 'X-Admin-Secret': window.tgInitData || '' }
-        });
+        const response = await fetch(`${baseUrl}/api/orders/user/${userId}`);
 
         if (!response.ok) return;
 
@@ -504,9 +501,7 @@ async function loadProfileData() {
     try {
         const baseUrl = API_BASE.replace('/app', '');
         // Fetch user info
-        const userResponse = await fetch(`${baseUrl}/api/users/${userId}`, {
-            headers: { 'X-Admin-Secret': window.tgInitData || '' }
-        });
+        const userResponse = await fetch(`${baseUrl}/api/users/${userId}`);
 
         if (userResponse.ok) {
             const user = await userResponse.json();
@@ -534,9 +529,7 @@ async function loadProfileData() {
 async function loadOrderHistory(userId) {
     try {
         const baseUrl = API_BASE.replace('/app', '');
-        const response = await fetch(`${baseUrl}/api/orders/user/${userId}`, {
-            headers: { 'X-Admin-Secret': window.tgInitData || '' }
-        });
+        const response = await fetch(`${baseUrl}/api/orders/user/${userId}`);
 
         if (!response.ok) {
             els.orderHistory.innerHTML = '<div class="loading">Не удалось загрузить заказы</div>';
