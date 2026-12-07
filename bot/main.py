@@ -45,12 +45,6 @@ class AdminFSM(StatesGroup):
     entering_tracking = State()
 
 
-class SupportFSM(StatesGroup):
-    """FSM for support conversation."""
-    waiting_message = State()
-    waiting_reply = State()
-
-
 class ReferralFSM(StatesGroup):
     """FSM for referral actions."""
     viewing_stats = State()
@@ -84,7 +78,7 @@ def get_web_app_keyboard() -> InlineKeyboardMarkup:
         # Row 3: 📋 Мои заказы | 💬 Поддержка (two in row)
         [
             InlineKeyboardButton(text="📋 Мои заказы", callback_data="my_orders"),
-            InlineKeyboardButton(text="💬 Поддержка", callback_data="contact_support")
+            InlineKeyboardButton(text="💬 Поддержка", url="https://t.me/vendetta_shop_manager")
         ],
         # Row 4: 👥 Реферальная программа (wide)
         [InlineKeyboardButton(
@@ -301,18 +295,6 @@ async def callback_back_to_menu(callback: CallbackQuery):
         "➤ Используйте меню для навигации:"
     )
     await callback.message.edit_text(welcome_text, reply_markup=get_web_app_keyboard())
-
-
-@dp.callback_query(F.data == "support")
-async def callback_support(callback: CallbackQuery):
-    """Handle 'Support' button."""
-    await callback.answer(
-        "💬 Для поддержки:\n"
-        "• Напишите в Telegram: @support_username\n"
-        "• Или используйте кнопку в Mini App\n"
-        "• Email: support@uc-shop.example.com",
-        show_alert=True
-    )
 
 
 @dp.callback_query(F.data == "config_needed")
@@ -636,153 +618,6 @@ async def cancel_order(callback: CallbackQuery, state: FSMContext):
         "❌ <b>Заказ отменён</b>\n\nВозвращаю в главное меню...",
         reply_markup=get_web_app_keyboard()
     )
-
-
-# ============ FSM Handlers for Support ============
-
-@dp.callback_query(F.data == "contact_support")
-async def callback_contact_support(callback: CallbackQuery, state: FSMContext):
-    """Start support conversation."""
-    await callback.answer()
-    await callback.message.edit_text(
-        "💬 <b>Связаться с поддержкой</b>\n\n"
-        "Напишите ваше сообщение, и администратор ответит в ближайшее время.\n\n"
-        "<i>Максимум 1000 символов</i>",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_support")]
-        ])
-    )
-    await state.set_state(SupportFSM.waiting_message)
-
-
-@dp.message(SupportFSM.waiting_message, F.text)
-async def process_support_message(message: Message, state: FSMContext):
-    """Process support message and forward to admin."""
-    text = message.text.strip()
-
-    if len(text) > 1000:
-        await message.answer(
-            "❌ <b>Слишком длинное сообщение</b>\n\n"
-            "Максимум 1000 символов. Сократите текст:",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_support")]
-            ])
-        )
-        return
-
-    if not bot_settings.ADMIN_CHAT_ID:
-        await message.answer(
-            "❌ Поддержка временно недоступна. Попробуйте позже.",
-            reply_markup=get_web_app_keyboard()
-        )
-        await state.clear()
-        return
-
-    # Forward to admin
-    user = message.from_user
-    admin_text = (
-        f"📩 <b>Сообщение в поддержку</b>\n\n"
-        f"👤 От: {user.first_name} (@{user.username or 'нет'})\n"
-        f"🆔 ID: <code>{user.id}</code>\n\n"
-        f"💬 Текст:\n{text}"
-    )
-
-    try:
-        await bot.send_message(
-            chat_id=bot_settings.ADMIN_CHAT_ID,
-            text=admin_text,
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(
-                    text="✉️ Ответить",
-                    callback_data=f"reply_support_{user.id}"
-                )]
-            ])
-        )
-
-        await message.answer(
-            "✅ <b>Сообщение отправлено!</b>\n\n"
-            "Администратор ответит вам в этом чате в ближайшее время.",
-            reply_markup=get_web_app_keyboard()
-        )
-    except Exception as e:
-        logger.error(f"Failed to forward support message: {e}")
-        await message.answer(
-            "❌ Не удалось отправить сообщение. Попробуйте позже.",
-            reply_markup=get_web_app_keyboard()
-        )
-
-    await state.clear()
-
-
-@dp.callback_query(F.data == "cancel_support")
-async def cancel_support(callback: CallbackQuery, state: FSMContext):
-    """Cancel support message."""
-    await callback.answer()
-    await state.clear()
-    await callback.message.edit_text(
-        "❌ <b>Обращение отменено</b>",
-        reply_markup=get_web_app_keyboard()
-    )
-
-
-@dp.callback_query(F.data.startswith("reply_support_"))
-async def callback_reply_support(callback: CallbackQuery, state: FSMContext):
-    """Admin replies to support message."""
-    user_id = int(callback.data.replace("reply_support_", ""))
-
-    # Check if admin
-    if str(callback.from_user.id) != bot_settings.ADMIN_CHAT_ID:
-        await callback.answer("❌ Только администратор может отвечать", show_alert=True)
-        return
-
-    await callback.answer()
-    await callback.message.edit_text(
-        f"✉️ <b>Ответ пользователю {user_id}</b>\n\n"
-        "Напишите ваш ответ (макс. 1000 символов):",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_reply")]
-        ])
-    )
-    await state.set_state(SupportFSM.waiting_reply)
-    await state.update_data(support_user_id=user_id)
-
-
-@dp.message(SupportFSM.waiting_reply, F.text)
-async def process_admin_reply(message: Message, state: FSMContext):
-    """Process admin reply and send to user."""
-    data = await state.get_data()
-    user_id = data.get("support_user_id")
-    reply_text = message.text.strip()
-
-    if len(reply_text) > 1000:
-        await message.answer(
-            "❌ <b>Слишком длинный ответ</b>\n\n"
-            "Максимум 1000 символов. Сократите текст:",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_reply")]
-            ])
-        )
-        return
-
-    try:
-        await bot.send_message(
-            chat_id=user_id,
-            text=f"💬 <b>Ответ от поддержки:</b>\n\n{reply_text}"
-        )
-        await message.answer("✅ Ответ отправлен пользователю!")
-    except Exception as e:
-        logger.error(f"Failed to send admin reply: {e}")
-        await message.answer("❌ Не удалось отправить ответ. Пользователь может быть заблокирован.")
-
-    await state.clear()
-
-
-@dp.callback_query(F.data == "cancel_reply")
-async def cancel_reply(callback: CallbackQuery, state: FSMContext):
-    """Cancel admin reply."""
-    await callback.answer()
-    await state.clear()
-    await callback.message.edit_text("❌ Ответ отменён")
 
 
 # ============ FSM Handlers for Referral ============
