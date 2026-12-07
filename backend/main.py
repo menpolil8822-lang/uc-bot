@@ -132,6 +132,27 @@ async def get_catalog(db: AsyncSession = Depends(get_db)):
     return products
 
 
+# Promo codes
+@app.get("/api/promo-codes")
+async def get_promo_codes(db: AsyncSession = Depends(get_db)):
+    """Get list of all promo codes."""
+    service = OrderService(db)
+    promos = await service.get_all_promo_codes()
+    return [
+        {
+            "code": p.code,
+            "discount_percent": p.discount_percent,
+            "discount_fixed": p.discount_fixed,
+            "max_uses": p.max_uses,
+            "used_count": p.used_count,
+            "is_active": p.is_active,
+            "valid_from": p.valid_from.isoformat() if p.valid_from else None,
+            "valid_until": p.valid_until.isoformat() if p.valid_until else None,
+        }
+        for p in promos
+    ]
+
+
 # Orders
 # Promo code validation
 @app.post("/api/orders/validate-promo")

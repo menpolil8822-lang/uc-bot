@@ -34,6 +34,13 @@ class OrderService:
         )
         return result.scalar_one_or_none()
 
+    async def get_all_promo_codes(self) -> List[PromoCode]:
+        """Get all promo codes."""
+        result = await self.session.execute(
+            select(PromoCode).order_by(PromoCode.created_at.desc())
+        )
+        return list(result.scalars().all())
+
     async def validate_promo_code(self, code: str) -> Optional[PromoCode]:
         """Validate promo code."""
         result = await self.session.execute(

@@ -57,22 +57,46 @@ class ReferralFSM(StatesGroup):
 
 
 def get_web_app_keyboard() -> InlineKeyboardMarkup:
-    """Create keyboard with Web App button."""
+    """Create keyboard with Web App button matching new design."""
     if not bot_settings.MINI_APP_URL:
         logger.warning("MINI_APP_URL not configured")
         return InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="⚙️ Настроить Mini App URL", callback_data="config_needed")]
         ])
 
+    # Main buttons with purple accent (Telegram renders these as accented)
+    # Using callback_data for actions that don't open WebApp
     return InlineKeyboardMarkup(inline_keyboard=[
+        # 🧩 ОТКРЫТЬ ВЕСЬ АССОРТИМЕНТ — wide button (opens Mini App)
         [InlineKeyboardButton(
-            text="🛒 Открыть магазин UC",
+            text="🧩 ОТКРЫТЬ ВЕСЬ АССОРТИМЕНТ",
             web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
         )],
-        [InlineKeyboardButton(text="📱 Заказать через бота", callback_data="buy_via_bot")],
-        [InlineKeyboardButton(text="📋 Мои заказы", callback_data="my_orders"),
-         InlineKeyboardButton(text="💬 Поддержка", callback_data="contact_support")],
-        [InlineKeyboardButton(text="👥 Реферальная программа", callback_data="referral_stats")]
+        # 🏪 ТОВАРЫ PUBG MOBILE — full width (opens Mini App)
+        [InlineKeyboardButton(
+            text="🏪 ТОВАРЫ PUBG MOBILE",
+            web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
+        )],
+        # ⭐ Товары Telegram — full width (placeholder for future)
+        [InlineKeyboardButton(
+            text="⭐ Товары Telegram",
+            callback_data="telegram_goods"
+        )],
+        # 💰 Промокоды — left, 👥 Заработать — right (two in one row)
+        [
+            InlineKeyboardButton(text="💰 Промокоды", callback_data="promo_codes"),
+            InlineKeyboardButton(text="👥 Заработать", callback_data="referral_stats")
+        ],
+        # 🎮 Все игры и сервисы — wide button (placeholder)
+        [InlineKeyboardButton(
+            text="🎮 Все игры и сервисы",
+            callback_data="all_games"
+        )],
+        # 🛡️ Качественный VPN | 3 дня беспл. — wide button (placeholder)
+        [InlineKeyboardButton(
+            text="🛡️ Качественный VPN | 3 дня беспл.",
+            callback_data="vpn_offer"
+        )],
     ])
 
 
@@ -111,13 +135,8 @@ async def cmd_start(message: Message):
         logger.warning(f"Failed to sync user: {e}")
 
     welcome_text = (
-        "🎮 <b>Добро пожаловать в магазин UC для PUBG Mobile!</b>\n\n"
-        "Здесь вы можете быстро и безопасно купить UC (Unknown Cash) "
-        "для пополнения счета в PUBG Mobile.\n\n"
-        "🔹 Мгновенная выдача после оплаты\n"
-        "🔹 Поддержка карт (UAH) и криптовалют\n"
-        "🔹 Прозрачные цены без скрытых комиссий\n\n"
-        "Нажмите кнопку ниже, чтобы открыть магазин:"
+        "✨ <b>Добро пожаловать!</b>\n\n"
+        "➤ Используйте меню для навигации:"
     )
 
     await message.answer(
@@ -246,13 +265,8 @@ async def callback_my_orders(callback: CallbackQuery):
 async def callback_back_to_menu(callback: CallbackQuery):
     """Return to main menu."""
     welcome_text = (
-        "🎮 <b>Добро пожаловать в магазин UC для PUBG Mobile!</b>\n\n"
-        "Здесь вы можете быстро и безопасно купить UC (Unknown Cash) "
-        "для пополнения счета в PUBG Mobile.\n\n"
-        "🔹 Мгновенная выдача после оплаты\n"
-        "🔹 Поддержка карт (UAH) и криптовалют\n"
-        "🔹 Прозрачные цены без скрытых комиссий\n\n"
-        "Нажмите кнопку ниже, чтобы открыть магазин:"
+        "✨ <b>Добро пожаловать!</b>\n\n"
+        "➤ Используйте меню для навигации:"
     )
     await callback.message.edit_text(welcome_text, reply_markup=get_web_app_keyboard())
 
@@ -276,6 +290,63 @@ async def callback_config_needed(callback: CallbackQuery):
         "⚙️ Mini App URL не настроен. Обратитесь к администратору.",
         show_alert=True
     )
+
+
+# ============ New Menu Button Handlers ============
+
+@dp.callback_query(F.data == "telegram_goods")
+async def callback_telegram_goods(callback: CallbackQuery):
+    """Handle 'Товары Telegram' button - placeholder for future."""
+    await callback.answer("🚧 Раздел в разработке. Скоро будет доступен!", show_alert=True)
+
+
+@dp.callback_query(F.data == "promo_codes")
+async def callback_promo_codes(callback: CallbackQuery):
+    """Handle 'Промокоды' button - show available promo codes."""
+    await callback.answer()
+    base_url = bot_settings.MINI_APP_URL.replace('/app', '')
+    try:
+        response = await http_client.get(
+            f"{base_url}/api/promo-codes",
+            headers={"X-Admin-Secret": bot_settings.ADMIN_WEBHOOK_SECRET}
+        )
+        if response.is_success:
+            promos = response.json()
+            if not promos:
+                text = "💰 <b>Промокоды</b>\n\nАктивных промокодов пока нет."
+            else:
+                text = "💰 <b>Доступные промокоды</b>\n\n"
+                for promo in promos:
+                    if promo.get("is_active"):
+                        discount = promo.get("discount_percent", 0)
+                        text += f"• <code>{promo['code']}</code> — {discount}% скидки\n"
+        else:
+            text = "💰 <b>Промокоды</b>\n\nНе удалось загрузить список."
+    except Exception as e:
+        logger.error(f"Failed to load promo codes: {e}")
+        text = "💰 <b>Промокоды</b>\n\nОшибка загрузки. Попробуйте позже."
+
+    await callback.message.edit_text(
+        text,
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔙 Назад в меню", callback_data="back_to_menu")]
+        ])
+    )
+
+
+@dp.callback_query(F.data == "all_games")
+async def callback_all_games(callback: CallbackQuery):
+    """Handle 'Все игры и сервисы' button - placeholder for future."""
+    await callback.answer("🚧 Раздел в разработке. Скоро будет доступен!", show_alert=True)
+
+
+@dp.callback_query(F.data == "vpn_offer")
+async def callback_vpn_offer(callback: CallbackQuery):
+    """Handle 'VPN' button - placeholder for future."""
+    await callback.answer("🚧 VPN предложение в разработке. Скоро будет доступно!", show_alert=True)
+
+
+# ============ FSM Handlers for Order Creation (Bot fallback) ============
 
 
 # ============ FSM Handlers for Order Creation (Bot fallback) ============
