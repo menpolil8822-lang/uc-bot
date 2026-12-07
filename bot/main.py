@@ -57,46 +57,45 @@ class ReferralFSM(StatesGroup):
 
 
 def get_web_app_keyboard() -> InlineKeyboardMarkup:
-    """Create keyboard with Web App button matching new design."""
+    """Create keyboard matching the exact layout requested:
+    Row 1: 🛒 Открыть магазин UC (wide, WebApp)
+    Row 2: 📲 Заказать через бота (wide, callback)
+    Row 3: 📋 Мои заказы | 💬 Поддержка (two buttons)
+    Row 4: 👥 Реферальная программа (wide, callback)
+    Row 5: 📖 Помощь (wide, callback)
+    """
     if not bot_settings.MINI_APP_URL:
         logger.warning("MINI_APP_URL not configured")
         return InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="⚙️ Настроить Mini App URL", callback_data="config_needed")]
         ])
 
-    # Main buttons with purple accent (Telegram renders these as accented)
-    # Using callback_data for actions that don't open WebApp
     return InlineKeyboardMarkup(inline_keyboard=[
-        # 🧩 ОТКРЫТЬ ВЕСЬ АССОРТИМЕНТ — wide button (opens Mini App)
+        # Row 1: 🛒 Открыть магазин UC (wide)
         [InlineKeyboardButton(
-            text="🧩 ОТКРЫТЬ ВЕСЬ АССОРТИМЕНТ",
+            text="🛒 Открыть магазин UC",
             web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
         )],
-        # 🏪 ТОВАРЫ PUBG MOBILE — full width (opens Mini App)
+        # Row 2: 📲 Заказать через бота (wide)
         [InlineKeyboardButton(
-            text="🏪 ТОВАРЫ PUBG MOBILE",
-            web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
+            text="📲 Заказать через бота",
+            callback_data="buy_via_bot"
         )],
-        # ⭐ Товары Telegram — full width (placeholder for future)
-        [InlineKeyboardButton(
-            text="⭐ Товары Telegram",
-            callback_data="telegram_goods"
-        )],
-        # 💰 Промокоды — left, 👥 Заработать — right (two in one row)
+        # Row 3: 📋 Мои заказы | 💬 Поддержка (two in row)
         [
-            InlineKeyboardButton(text="💰 Промокоды", callback_data="promo_codes"),
-            InlineKeyboardButton(text="👥 Заработать", callback_data="referral_stats")
+            InlineKeyboardButton(text="📋 Мои заказы", callback_data="my_orders"),
+            InlineKeyboardButton(text="💬 Поддержка", callback_data="contact_support")
         ],
-        # 🎮 Все игры и сервисы — wide button (placeholder)
+        # Row 4: 👥 Реферальная программа (wide)
         [InlineKeyboardButton(
-            text="🎮 Все игры и сервисы",
-            callback_data="all_games"
+            text="👥 Реферальная программа",
+            callback_data="referral_stats"
         )],
-        # 🛡️ Качественный VPN | 3 дня беспл. — wide button (placeholder)
+        # Row 5: 📖 Помощь (wide)
         [InlineKeyboardButton(
-            text="🛡️ Качественный VPN | 3 дня беспл.",
-            callback_data="vpn_offer"
-        )],
+            text="📖 Помощь",
+            callback_data="show_help"
+        )]
     ])
 
 
@@ -149,26 +148,59 @@ async def cmd_start(message: Message):
 async def cmd_help(message: Message):
     """Handle /help command."""
     help_text = (
-        "📖 <b>Помощь</b>\n\n"
+        "📖 <b>ПОМОЩЬ</b>\n\n"
         "<b>Как купить UC:</b>\n"
-        "1. Нажмите «Открыть магазин UC» (Mini App) или «Заказать через бота\"\n"
-        "2. Выберите пакет или введите своё количество\n"
-        "3. Введите ваш PUBG ID (5-12 цифр)\n"
-        "4. Выберите способ оплаты\n"
-        "5. Оплатите заказ\n"
-        "6. UC зачислятся на счёт вручную админом (обычно 5-30 мин)\n\n"
+        "1. Нажмите «Открыть магазин UC» (Mini App) или «Заказать через бота».\n"
+        "2. Выберите пакет или введите своё количество.\n"
+        "3. Введите ваш PUBG ID (5–12 цифр).\n"
+        "4. Выберите способ оплаты.\n"
+        "5. Оплатите заказ.\n"
+        "6. UC зачислятся на счёт вручную администратором (обычно 5–30 минут).\n\n"
         "<b>Частые вопросы:</b>\n"
-        "• <b>PUBG ID</b> — ваш игровой ID (находится в профиле игры)\n"
-        "• <b>Промокод</b> — введите на этапе оформления заказа\n"
-        "• <b>Чаевые</b> — опционально, за сервис\n"
-        "• <b>Статус заказа</b> — отслеживайте в Mini App\n\n"
+        "• <b>PUBG ID</b> — ваш игровой ID (находится в профиле игры).\n"
+        "• <b>Промокод</b> — введите его на этапе оформления заказа.\n"
+        "• <b>Чаевые</b> — опционально, за сервис.\n"
+        "• <b>Статус заказа</b> — отслеживайте в разделе «Мои заказы».\n\n"
         "<b>Реферальная программа:</b>\n"
-        "• Приглашайте друзей по вашей ссылке\n"
-        "• Получайте бонусы за их заказы\n"
-        "• Ссылка: /start?startapp=ref_ВАШ_ID\n\n"
+        "• Приглашайте друзей по вашей ссылке.\n"
+        "• Получайте бонусы за их заказы.\n"
+        "• Ссылку можно получить в разделе «Реферальная программа».\n\n"
         "❓ Остались вопросы? Напишите в поддержку."
     )
-    await message.answer(help_text, reply_markup=get_web_app_keyboard())
+    back_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="◀️ Назад в главное меню", callback_data="back_to_menu")]
+    ])
+    await message.answer(help_text, reply_markup=back_keyboard)
+
+
+@dp.callback_query(F.data == "show_help")
+async def callback_show_help(callback: CallbackQuery):
+    """Handle 'Help' button callback."""
+    await callback.answer()
+    help_text = (
+        "📖 <b>ПОМОЩЬ</b>\n\n"
+        "<b>Как купить UC:</b>\n"
+        "1. Нажмите «Открыть магазин UC» (Mini App) или «Заказать через бота».\n"
+        "2. Выберите пакет или введите своё количество.\n"
+        "3. Введите ваш PUBG ID (5–12 цифр).\n"
+        "4. Выберите способ оплаты.\n"
+        "5. Оплатите заказ.\n"
+        "6. UC зачислятся на счёт вручную администратором (обычно 5–30 минут).\n\n"
+        "<b>Частые вопросы:</b>\n"
+        "• <b>PUBG ID</b> — ваш игровой ID (находится в профиле игры).\n"
+        "• <b>Промокод</b> — введите его на этапе оформления заказа.\n"
+        "• <b>Чаевые</b> — опционально, за сервис.\n"
+        "• <b>Статус заказа</b> — отслеживайте в разделе «Мои заказы».\n\n"
+        "<b>Реферальная программа:</b>\n"
+        "• Приглашайте друзей по вашей ссылке.\n"
+        "• Получайте бонусы за их заказы.\n"
+        "• Ссылку можно получить в разделе «Реферальная программа».\n\n"
+        "❓ Остались вопросы? Напишите в поддержку."
+    )
+    back_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="◀️ Назад в главное меню", callback_data="back_to_menu")]
+    ])
+    await callback.message.edit_text(help_text, reply_markup=back_keyboard)
 
 
 @dp.callback_query(F.data == "my_orders")
