@@ -64,8 +64,79 @@
 
         <!-- Main Content -->
         <main class="main" id="main-content">
+            <!-- ============ MAIN MENU SCREEN ============ -->
+            <section class="screen active" id="main-menu-screen">
+                <div class="main-menu-header">
+                    <div class="main-menu-brand">
+                        <h1 class="main-menu-brand-title">VENDETTA UC
+                            <span class="main-menu-brand-sub">24/7</span>
+                        </h1>
+                        <div class="main-menu-brand-badge">
+                            <span>Магазин PUBG Mobile UC</span>
+                        </div>
+                    </div>
+                    <div class="main-menu-stats">
+                        <div class="stat-item">
+                            <span class="stat-value" id="stat-orders">0</span>
+                            <span class="stat-label">Заказов</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-item">
+                            <span class="stat-value" id="stat-uc">0</span>
+                            <span class="stat-label">UC продано</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-item">
+                            <span class="stat-value" id="stat-rating">5.0</span>
+                            <span class="stat-label">Рейтинг</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="main-menu-features">
+                    <div class="feature-card" data-screen="catalog-screen">
+                        <div class="feature-icon">🎮</div>
+                        <div class="feature-content">
+                            <h3>Купить UC</h3>
+                            <p>Пакеты от 60 до 10 000 UC</p>
+                        </div>
+                        <span class="feature-arrow">›</span>
+                    </div>
+                    <div class="feature-card" data-screen="profile-screen">
+                        <div class="feature-icon">👤</div>
+                        <div class="feature-content">
+                            <h3>Профиль</h3>
+                            <p>История заказов и рефералы</p>
+                        </div>
+                        <span class="feature-arrow">›</span>
+                    </div>
+                    <div class="feature-card" data-screen="support">
+                        <div class="feature-icon">💬</div>
+                        <div class="feature-content">
+                            <h3>Поддержка</h3>
+                            <p>Помощь 24/7</p>
+                        </div>
+                        <span class="feature-arrow">›</span>
+                    </div>
+                </div>
+
+                <div class="main-menu-cta">
+                    <button class="btn btn-primary btn-full btn-lg" id="main-menu-shop-btn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                        </svg>
+                        Открыть магазин
+                    </button>
+                </div>
+
+                <div class="main-menu-footer">
+                    <p>Оплата картами Украины и криптовалютой · Выдача 5–30 мин</p>
+                </div>
+            </section>
+
             <!-- ============ CATALOG SCREEN ============ -->
-            <section class="screen active" id="catalog-screen">
+            <section class="screen" id="catalog-screen">
                 <div class="catalog-header">
                     <h1>PUBG Mobile UC</h1>
                     <p class="catalog-subtitle">Выберите пакет UC</p>

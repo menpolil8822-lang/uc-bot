@@ -24,6 +24,7 @@ const state = {
     customProduct: null,
     purchaseMode: 'id', // 'id' or 'code'
     lastCartOpenTime: 0,
+    userStats: { orders: 0, uc_sold: 0 },
 };
 
 const els = {};
@@ -37,8 +38,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     await upsertUser();
 
     await loadCatalog();
-    // Go straight to catalog screen (no main menu)
-    showScreen('catalog-screen');
+    // Load user stats for main menu
+    await loadUserStats();
+    // Start at main menu
+    showScreen('main-menu-screen');
 
     // Check for PWA installability
     checkPwaInstall();
@@ -46,11 +49,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function cacheElements() {
     // Screens
+    els.mainMenuScreen = document.getElementById('main-menu-screen');
     els.catalogScreen = document.getElementById('catalog-screen');
     els.orderScreen = document.getElementById('order-screen');
     els.statusScreen = document.getElementById('status-screen');
     els.paymentScreen = document.getElementById('payment-screen');
     els.profileScreen = document.getElementById('profile-screen');
+
+    // Main menu elements
+    els.mainMenuShopBtn = document.getElementById('main-menu-shop-btn');
+    els.statOrders = document.getElementById('stat-orders');
+    els.statUc = document.getElementById('stat-uc');
+    els.statRating = document.getElementById('stat-rating');
+    els.featureCards = document.querySelectorAll('.feature-card');
 
     // Catalog elements
     els.packagesGrid = document.getElementById('packages-grid');
@@ -229,6 +240,28 @@ function setupEventListeners() {
             }
         }
     });
+
+    // Main menu
+    if (els.mainMenuShopBtn) {
+        els.mainMenuShopBtn.addEventListener('click', () => {
+            showScreen('catalog-screen');
+            els.navButtons.forEach(b => b.classList.toggle('active', b.dataset.screen === 'catalog'));
+        });
+    }
+    if (els.featureCards) {
+        els.featureCards.forEach(card => {
+            card.addEventListener('click', () => {
+                const screen = card.dataset.screen;
+                if (screen === 'support') {
+                    showToast('Для поддержки напишите: @support_username', 'info');
+                } else {
+                    showScreen(screen);
+                    if (screen === 'profile-screen') showProfileScreen();
+                    els.navButtons.forEach(b => b.classList.toggle('active', b.dataset.screen === screen.replace('-screen', '')));
+                }
+            });
+        });
+    }
 
     // Bottom nav
     els.navButtons.forEach(btn => {
@@ -427,6 +460,30 @@ async function upsertUser() {
         });
     } catch (e) {
         console.warn('User sync failed:', e);
+    }
+}
+
+async function loadUserStats() {
+    const userId = getUserId();
+    if (!userId) return;
+
+    try {
+        const baseUrl = API_BASE.replace('/app', '');
+        const response = await fetch(`${baseUrl}/api/orders/user/${userId}`, {
+            headers: { 'X-Admin-Secret': window.tgInitData || '' }
+        });
+
+        if (!response.ok) return;
+
+        const orders = await response.json();
+        state.userStats.orders = orders.filter(o => o.status === 'delivered').length;
+        state.userStats.uc_sold = orders.reduce((sum, o) => sum + (o.quantity || 0), 0);
+
+        // Update main menu stats
+        if (els.statOrders) els.statOrders.textContent = state.userStats.orders;
+        if (els.statUc) els.statUc.textContent = state.userStats.uc_sold.toLocaleString();
+    } catch (e) {
+        console.warn('Failed to load user stats:', e);
     }
 }
 
