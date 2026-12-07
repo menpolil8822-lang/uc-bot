@@ -1,5 +1,6 @@
 /* ===================================
    Vendetta UC — Mini App logic
+   Deep dark theme, neon emerald accents, smooth animations
    =================================== */
 
 let API_BASE = '';
@@ -19,8 +20,10 @@ const state = {
     tab: 'regular',
     activeGame: 'pubg',
     cart: [],
-    paymentData: null,  // For payment screen
+    paymentData: null,
     customProduct: null,
+    purchaseMode: 'id', // 'id' or 'code'
+    lastCartOpenTime: 0,
 };
 
 const els = {};
@@ -29,39 +32,51 @@ document.addEventListener('DOMContentLoaded', async () => {
     cacheElements();
     setupEventListeners();
     initTelegramWebApp();
+
+    // Sync user with backend (handles referral from start_param)
+    await upsertUser();
+
     await loadCatalog();
-    showScreen('main-menu-screen');
+    // Go straight to catalog screen (no main menu)
+    showScreen('catalog-screen');
+
+    // Check for PWA installability
+    checkPwaInstall();
 });
 
 function cacheElements() {
     // Screens
     els.catalogScreen = document.getElementById('catalog-screen');
-    els.cartScreen = document.getElementById('cart-screen');
     els.orderScreen = document.getElementById('order-screen');
     els.statusScreen = document.getElementById('status-screen');
-    els.mainMenuScreen = document.getElementById('main-menu-screen');
     els.paymentScreen = document.getElementById('payment-screen');
     els.profileScreen = document.getElementById('profile-screen');
 
     // Catalog elements
     els.packagesGrid = document.getElementById('packages-grid');
     els.customUcInput = document.getElementById('custom-uc-input');
-    els.customPrice = document.getElementById('custom-price');
-    els.customSelectBtn = document.getElementById('custom-select-btn');
+    els.customPriceDisplay = document.getElementById('custom-price-display');
+    els.customAddBtn = document.getElementById('custom-add-btn');
+    els.customQty = document.getElementById('custom-qty');
     els.searchInput = document.getElementById('search-input');
-    els.gamesScroll = document.getElementById('games-scroll');
     els.tabs = document.querySelectorAll('.tab');
+    els.pwaInstallBtn = document.getElementById('pwa-install-btn');
 
-    // Cart elements
-    els.cartItems = document.getElementById('cart-items');
-    els.cartEmpty = document.getElementById('cart-empty');
-    els.cartTotalAmount = document.getElementById('cart-total-amount');
-    els.cartCheckoutBtn = document.getElementById('cart-checkout-btn');
+    // Floating Cart Panel
+    els.cartPanel = document.getElementById('cart-panel');
+    els.cartPanelHandle = document.getElementById('cart-panel-handle');
+    els.cartPanelClose = document.getElementById('cart-panel-close');
+    els.cartPanelItems = document.getElementById('cart-panel-items');
+    els.cartPanelTotal = document.getElementById('cart-panel-total');
+    els.cartPanelCheckout = document.getElementById('cart-panel-checkout');
+    els.cartPanelCount = document.getElementById('cart-panel-count');
 
     // Order form elements
     els.orderForm = document.getElementById('order-form');
     els.pubgIdInput = document.getElementById('pubg-id');
     els.pubgIdError = document.getElementById('pubg-id-error');
+    els.redeemCodeInput = document.getElementById('redeem-code');
+    els.redeemCodeError = document.getElementById('redeem-code-error');
     els.promoCodeInput = document.getElementById('promo-code');
     els.applyPromoBtn = document.getElementById('apply-promo-btn');
     els.promoSuccess = document.getElementById('promo-success');
@@ -72,7 +87,8 @@ function cacheElements() {
     els.submitOrderBtn = document.getElementById('submit-order-btn');
 
     els.summaryPackage = document.getElementById('summary-package');
-    els.summaryPubg = document.getElementById('summary-pubg');
+    els.summaryIdLabel = document.getElementById('summary-id-label');
+    els.summaryIdValue = document.getElementById('summary-id-value');
     els.summaryBase = document.getElementById('summary-base');
     els.summaryTip = document.getElementById('summary-tip');
     els.summaryTotal = document.getElementById('summary-total');
@@ -81,17 +97,37 @@ function cacheElements() {
     els.summaryPromo = document.getElementById('summary-promo');
     els.tipPercentDisplay = document.getElementById('tip-percent');
 
-    // Payment modal
-    els.paymentModal = document.getElementById('payment-modal');
-    els.modalClose = document.getElementById('modal-close');
-    els.paymentMethods = document.getElementById('payment-methods');
+    // Purchase toggle
+    els.toggleId = document.getElementById('toggle-id');
+    els.toggleCode = document.getElementById('toggle-code');
+    els.idFields = document.getElementById('id-fields');
+    els.codeFields = document.getElementById('code-fields');
 
-    // Payment screen elements
+    // Payment screen elements - Step 1: Methods
     els.paymentOrderId = document.getElementById('payment-order-id');
     els.paymentOrderDetails = document.getElementById('payment-order-details');
     els.paymentTotalAmount = document.getElementById('payment-total-amount');
     els.paymentMethodsSelect = document.getElementById('payment-methods-select');
-    els.paymentCancelBtn = document.getElementById('payment-cancel-btn');
+    els.paymentPromoBtn = document.getElementById('payment-promo-btn');
+    els.paymentBackBtn = document.getElementById('payment-back-btn');
+    els.paymentPromoSection = document.getElementById('payment-promo-section');
+    els.paymentPromoInput = document.getElementById('payment-promo-input');
+    els.paymentPromoApply = document.getElementById('payment-promo-apply');
+    els.paymentPromoSuccess = document.getElementById('payment-promo-success');
+    els.paymentPromoError = document.getElementById('payment-promo-error');
+    els.paymentStepMethods = document.getElementById('payment-step-methods');
+    els.paymentStepVerify = document.getElementById('payment-step-verify');
+
+    // Payment screen elements - Step 2: Verify
+    els.verifyOrderId = document.getElementById('verify-order-id');
+    els.verifyPubgId = document.getElementById('verify-pubg-id');
+    els.verifyNickname = document.getElementById('verify-nickname');
+    els.verifyPurchase = document.getElementById('verify-purchase');
+    els.verifyTotal = document.getElementById('verify-total');
+    els.verifyPayBtn = document.getElementById('verify-pay-btn');
+    els.verifyCheckBtn = document.getElementById('verify-check-btn');
+    els.verifyBackBtn = document.getElementById('verify-back-btn');
+    els.verifyPayAmount = document.getElementById('verify-pay-amount');
 
     // Profile screen elements
     els.profileName = document.getElementById('profile-name');
@@ -107,7 +143,8 @@ function cacheElements() {
     els.statusTitle = document.getElementById('status-title');
     els.statusDescription = document.getElementById('status-description');
     els.detailOrderId = document.getElementById('detail-order-id');
-    els.detailPubg = document.getElementById('detail-pubg');
+    els.detailIdLabel = document.getElementById('detail-id-label');
+    els.detailIdValue = document.getElementById('detail-id-value');
     els.detailUc = document.getElementById('detail-uc');
     els.detailAmount = document.getElementById('detail-amount');
     els.detailProvider = document.getElementById('detail-provider');
@@ -123,25 +160,30 @@ function cacheElements() {
 
     // Bottom nav
     els.navButtons = document.querySelectorAll('.nav-btn');
+
+    // Stepper buttons
+    els.stepperButtons = document.querySelectorAll('.stepper-btn');
 }
 
 function setupEventListeners() {
-    // Custom UC input
-    els.customUcInput.addEventListener('input', handleCustomUcInput);
-    els.customSelectBtn.addEventListener('click', () => selectCustomPackage());
+    // Custom UC input with live price calculation
+    if (els.customUcInput) {
+        els.customUcInput.addEventListener('input', handleCustomUcInput);
+    }
+    if (els.customAddBtn) {
+        els.customAddBtn.addEventListener('click', () => addCustomPackageToCart());
+    }
 
-    // Package cards
-    els.packagesGrid.addEventListener('click', (e) => {
-        const card = e.target.closest('.package-card');
-        if (!card) return;
-        selectProduct(parseInt(card.dataset.productId, 10));
-    });
+    // Package cards - using event delegation for steppers
+    if (els.packagesGrid) {
+        els.packagesGrid.addEventListener('click', (e) => handlePackageCardClick(e));
+    }
 
     // Search back button
     const searchBackBtn = document.querySelector('.search-back');
     if (searchBackBtn) {
         searchBackBtn.addEventListener('click', () => {
-            showScreen('main-menu-screen');
+            showScreen('catalog-screen');
             if (els.searchInput) els.searchInput.value = '';
             state.search = '';
             renderPackages();
@@ -165,109 +207,227 @@ function setupEventListeners() {
         });
     });
 
-    // Main menu buttons - new structure
-    document.querySelectorAll('.menu-item-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const action = btn.dataset.action;
-            switch (action) {
-                case 'open-catalog':
-                    showScreen('catalog-screen');
-                    break;
-                case 'open-pubg':
-                    showScreen('catalog-screen');
-                    break;
-                case 'open-promos':
-                    showToast('Промокоды скоро будут доступны', 'info');
-                    break;
-                case 'open-referral':
-                    showToast('Реферальная программа скоро', 'info');
-                    break;
-                case 'open-bonuses':
-                    showToast('Бонусы за активность скоро', 'info');
-                    break;
-                default:
-                    showScreen('catalog-screen');
-            }
-            try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
+    // Floating Cart Panel
+    if (els.cartPanelHandle) {
+        els.cartPanelHandle.addEventListener('click', toggleCartPanel);
+    }
+    if (els.cartPanelClose) {
+        els.cartPanelClose.addEventListener('click', closeCartPanel);
+    }
+    if (els.cartPanelCheckout) {
+        els.cartPanelCheckout.addEventListener('click', () => {
+            closeCartPanel();
+            showOrderScreen();
         });
+    }
+
+    // Close cart panel when clicking outside
+    document.addEventListener('click', (e) => {
+        if (els.cartPanel && els.cartPanel.classList.contains('open')) {
+            if (!els.cartPanel.contains(e.target) && e.target !== els.cartPanelHandle) {
+                closeCartPanel();
+            }
+        }
     });
 
     // Bottom nav
     els.navButtons.forEach(btn => {
         btn.addEventListener('click', () => {
-            const tab = btn.dataset.tab;
-            if (tab === 'home') {
-                showScreen('main-menu-screen');
-            } else if (tab === 'games') {
+            const screen = btn.dataset.screen;
+            if (screen === 'catalog') {
                 showScreen('catalog-screen');
-            } else if (tab === 'profile') {
+            } else if (screen === 'profile') {
                 showProfileScreen();
             }
             els.navButtons.forEach(b => b.classList.toggle('active', b === btn));
         });
     });
 
-    // Cart
-    els.cartCheckoutBtn.addEventListener('click', () => {
-        if (state.cart.length > 0) {
-            showOrderScreen();
-        }
-    });
+    // Purchase toggle (Buy by ID / Buy by Code)
+    if (els.toggleId) {
+        els.toggleId.addEventListener('click', () => setPurchaseMode('id'));
+    }
+    if (els.toggleCode) {
+        els.toggleCode.addEventListener('click', () => setPurchaseMode('code'));
+    }
 
     // Order form
-    els.pubgIdInput.addEventListener('input', validatePubgId);
-    els.pubgIdInput.addEventListener('blur', validatePubgId);
+    if (els.pubgIdInput) {
+        els.pubgIdInput.addEventListener('input', validatePubgId);
+        els.pubgIdInput.addEventListener('blur', validatePubgId);
+    }
+    if (els.redeemCodeInput) {
+        els.redeemCodeInput.addEventListener('input', validateRedeemCode);
+        els.redeemCodeInput.addEventListener('blur', validateRedeemCode);
+    }
 
-    els.applyPromoBtn.addEventListener('click', applyPromoCode);
-    els.promoCodeInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') applyPromoCode();
-    });
+    if (els.applyPromoBtn) {
+        els.applyPromoBtn.addEventListener('click', applyPromoCode);
+    }
+    if (els.promoCodeInput) {
+        els.promoCodeInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') applyPromoCode();
+        });
+    }
 
     els.tipButtons.forEach(btn => {
         btn.addEventListener('click', () => selectTipPercent(parseInt(btn.dataset.tip, 10)));
     });
-    els.tipCustomInput.addEventListener('input', (e) => {
-        const val = parseInt(e.target.value, 10);
-        if (!isNaN(val) && val >= 0 && val <= 100) selectTipPercent(val);
-    });
-
-    els.orderForm.addEventListener('submit', handleOrderSubmit);
-
-    // Payment modal
-    els.modalClose.addEventListener('click', closePaymentModal);
-    els.paymentModal.querySelector('.modal-overlay').addEventListener('click', closePaymentModal);
-
-    // Payment screen
-    if (els.paymentCancelBtn) {
-        els.paymentCancelBtn.addEventListener('click', () => {
-            showScreen('status-screen');
+    if (els.tipCustomInput) {
+        els.tipCustomInput.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            if (!isNaN(val) && val >= 0 && val <= 100) selectTipPercent(val);
         });
     }
 
-    els.payBtn.addEventListener('click', () => {
-        if (state.orderData?.payment_url) tg.openLink(state.orderData.payment_url);
-    });
-    els.copyIdBtn.addEventListener('click', copyOrderId);
+    if (els.orderForm) {
+        els.orderForm.addEventListener('submit', handleOrderSubmit);
+    }
+
+    // Payment screen - Step 1: Payment methods
+    if (els.paymentBackBtn) {
+        els.paymentBackBtn.addEventListener('click', () => {
+            closeCartPanel();
+            showScreen('order-screen');
+        });
+    }
+
+    if (els.paymentPromoBtn) {
+        els.paymentPromoBtn.addEventListener('click', () => {
+            els.paymentPromoSection.classList.remove('hidden');
+            els.paymentPromoInput.focus();
+        });
+    }
+
+    if (els.paymentPromoApply) {
+        els.paymentPromoApply.addEventListener('click', applyPaymentPromoCode);
+    }
+    if (els.paymentPromoInput) {
+        els.paymentPromoInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') applyPaymentPromoCode();
+        });
+    }
+
+    // Payment screen - Step 2: Verify
+    if (els.verifyPayBtn) {
+        els.verifyPayBtn.addEventListener('click', () => {
+            if (state.orderData?.payment_url) tg.openLink(state.orderData.payment_url);
+        });
+    }
+
+    if (els.verifyCheckBtn) {
+        els.verifyCheckBtn.addEventListener('click', checkPaymentStatus);
+    }
+
+    if (els.verifyBackBtn) {
+        els.verifyBackBtn.addEventListener('click', () => {
+            showScreen('catalog-screen');
+        });
+    }
+
+    // Status screen
+    if (els.payBtn) {
+        els.payBtn.addEventListener('click', () => {
+            if (state.orderData?.payment_url) tg.openLink(state.orderData.payment_url);
+        });
+    }
+    if (els.copyIdBtn) {
+        els.copyIdBtn.addEventListener('click', copyOrderId);
+    }
 
     // Profile screen
     if (els.copyReferralBtn) {
         els.copyReferralBtn.addEventListener('click', copyReferralLink);
     }
+
+    // PWA Install
+    if (els.pwaInstallBtn) {
+        els.pwaInstallBtn.addEventListener('click', promptPwaInstall);
+    }
+
+    // Handle stepper buttons globally (for both catalog and cart panel)
+    document.addEventListener('click', (e) => {
+        const stepperBtn = e.target.closest('.stepper-btn');
+        if (stepperBtn) {
+            const target = stepperBtn.dataset.target;
+            const action = stepperBtn.classList.contains('stepper-increase') ? 'increase' : 'decrease';
+            handleStepperClick(target, action);
+        }
+    });
+
+    // Cart panel item quantity buttons
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.cart-panel-qty-btn');
+        if (btn) {
+            const index = parseInt(btn.dataset.index, 10);
+            const action = btn.dataset.action;
+            updateCartPanelQuantity(index, action === 'increase' ? 1 : -1);
+        }
+    });
+
+    // Cart panel item remove buttons
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.cart-panel-item-remove');
+        if (btn) {
+            const index = parseInt(btn.dataset.index, 10);
+            removeFromCart(index);
+        }
+    });
 }
 
 function initTelegramWebApp() {
     try {
         tg.expand();
-        tg.setHeaderColor('#0e141b');
-        tg.setBackgroundColor('#0e141b');
+        tg.setHeaderColor('#0B0F0D');
+        tg.setBackgroundColor('#0B0F0D');
     } catch (e) { /* not in Telegram */ }
     if (tg.initData) window.tgInitData = tg.initData;
+
+    // Handle referral from start_param (deep link ?startapp=ref_123)
+    if (tg.initDataUnsafe?.start_param) {
+        window.referrerParam = tg.initDataUnsafe.start_param;
+    }
 
     API_BASE = window.location.origin.includes('localhost')
         ? 'http://localhost:8000'
         : window.location.origin;
 
     try { tg.ready(); } catch (e) { /* ignore */ }
+}
+
+async function upsertUser() {
+    const userId = getUserId();
+    if (!userId) return;
+
+    const userData = {
+        id: userId,
+        username: tg.initDataUnsafe?.user?.username,
+        first_name: tg.initDataUnsafe?.user?.first_name,
+        last_name: tg.initDataUnsafe?.user?.last_name,
+        language_code: tg.initDataUnsafe?.user?.language_code,
+    };
+
+    // Include referrer if from deep link
+    if (window.referrerParam && window.referrerParam.startsWith('ref_')) {
+        const refId = parseInt(window.referrerParam.slice(4), 10);
+        if (refId && refId !== userId) {
+            userData.referrer_id = refId;
+        }
+    }
+
+    try {
+        const baseUrl = API_BASE.replace('/app', '');
+        await fetch(`${baseUrl}/api/users/upsert`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Admin-Secret': window.tgInitData || ''
+            },
+            body: JSON.stringify(userData)
+        });
+    } catch (e) {
+        console.warn('User sync failed:', e);
+    }
 }
 
 // Profile screen functions
@@ -333,7 +493,7 @@ async function loadOrderHistory(userId) {
             return;
         }
 
-        // Update referral stats (placeholder - would need backend support)
+        // Update referral stats
         els.referralCount.textContent = orders.filter(o => o.status === 'delivered').length;
         els.referralEarnings.textContent = orders.reduce((sum, o) => sum + (o.profit_amount || 0), 0).toFixed(0);
 
@@ -437,15 +597,27 @@ function createPackageCard(product) {
     const coinClass = coinSizeClass(product.uc_amount);
     const stackClass = product.uc_amount >= 325 ? 'stack' : '';
 
+    const basePrice = product.price_uah;
+    const costUah = product.cost_uah;
+    const profitUah = product.profit_uah;
+    const marginPercent = costUah > 0 ? ((profitUah / costUah) * 100).toFixed(1) : '—';
+
     card.innerHTML = `
         <span class="coin-count-badge">${product.uc_amount} UC</span>
         <div class="uc-coin ${coinClass} ${stackClass}">
             <span>UC</span>
         </div>
-        <div class="package-name">${product.name || `${product.uc_amount} UC`}</div>
-        <div class="package-desc">${product.description || ''}</div>
-        <div class="package-price">${formatPrice(product.price_uah)}<small>₴</small></div>
-        <button class="btn-add-cart" data-product-id="${product.id}" data-name="${product.name || `${product.uc_amount} UC`}" data-price="${product.price_uah}" data-uc="${product.uc_amount}" data-custom="false">
+        <div class="package-info">
+            <div class="package-name">${product.name || `${product.uc_amount} UC`}</div>
+            <div class="package-desc">${product.description || ''}</div>
+        </div>
+        <div class="package-price">${formatPrice(basePrice)}<small>₴</small></div>
+        <div class="package-stepper" data-target="${product.id}">
+            <button class="stepper-btn stepper-decrease" data-target="${product.id}" data-action="decrease" aria-label="Уменьшить">−</button>
+            <span class="stepper-value" id="qty-${product.id}">1</span>
+            <button class="stepper-btn stepper-increase" data-target="${product.id}" data-action="increase" aria-label="Увеличить">+</button>
+        </div>
+        <button class="btn btn-primary btn-full package-add" data-product-id="${product.id}" data-name="${product.name || `${product.uc_amount} UC`}" data-price="${basePrice}" data-uc="${product.uc_amount}" data-custom="false" data-cost="${costUah}" data-profit="${profitUah}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="9" cy="21" r="1"></circle>
                 <circle cx="20" cy="21" r="1"></circle>
@@ -455,7 +627,8 @@ function createPackageCard(product) {
         </button>
     `;
 
-    const addBtn = card.querySelector('.btn-add-cart');
+    // Add to cart button
+    const addBtn = card.querySelector('.package-add');
     addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const btn = e.currentTarget;
@@ -465,6 +638,8 @@ function createPackageCard(product) {
             price_uah: parseFloat(btn.dataset.price),
             uc_amount: parseInt(btn.dataset.uc, 10),
             is_custom: btn.dataset.custom === 'true',
+            cost_uah: parseFloat(btn.dataset.cost || 0),
+            profit_uah: parseFloat(btn.dataset.profit || 0),
         };
         addToCart(productData);
     });
@@ -482,9 +657,19 @@ function updateCustomPackageUI() {
     if (!product || !els.customUcInput) return;
     els.customUcInput.min = product.min_uc || 60;
     els.customUcInput.max = product.max_uc || 10000;
-    els.customUcInput.placeholder = `от ${product.min_uc || 60} до ${product.max_uc || 10000}`;
+    els.customUcInput.placeholder = `${product.min_uc || 60}–${product.max_uc || 10000} UC`;
     state.customProduct = product;
-    // Also set state.customProduct for use in other functions
+    // Reset custom input
+    els.customUcInput.value = '';
+    if (els.customPriceDisplay) {
+        els.customPriceDisplay.textContent = '— ₴';
+    }
+    if (els.customQty) {
+        els.customQty.textContent = '1';
+    }
+    if (els.customAddBtn) {
+        els.customAddBtn.disabled = true;
+    }
 }
 
 function handleCustomUcInput(e) {
@@ -492,8 +677,8 @@ function handleCustomUcInput(e) {
     const product = state.customProduct;
 
     if (!product || isNaN(value)) {
-        els.customPrice.textContent = '';
-        els.customSelectBtn.disabled = true;
+        if (els.customPriceDisplay) els.customPriceDisplay.textContent = '— ₴';
+        if (els.customAddBtn) els.customAddBtn.disabled = true;
         return;
     }
 
@@ -501,18 +686,20 @@ function handleCustomUcInput(e) {
     const max = product.max_uc || 10000;
 
     if (value < min || value > max) {
-        els.customPrice.textContent = `${min}–${max} UC`;
-        els.customSelectBtn.disabled = true;
+        if (els.customPriceDisplay) els.customPriceDisplay.textContent = `${min}–${max} UC`;
+        if (els.customAddBtn) els.customAddBtn.disabled = true;
         return;
     }
 
     const pricePerUc = product.price_uah / product.uc_amount;
-    els.customPrice.textContent = `≈ ${formatPrice(pricePerUc * value)} ₴`;
-    els.customSelectBtn.disabled = false;
+    if (els.customPriceDisplay) {
+        els.customPriceDisplay.textContent = `≈ ${formatPrice(pricePerUc * value)} ₴`;
+    }
+    if (els.customAddBtn) els.customAddBtn.disabled = false;
     state.customUcAmount = value;
 }
 
-function selectCustomPackage() {
+function addCustomPackageToCart() {
     if (state.customUcAmount && state.customProduct) {
         const productData = {
             product_id: state.customProduct.id,
@@ -521,13 +708,92 @@ function selectCustomPackage() {
             uc_amount: state.customUcAmount,
             is_custom: true,
             custom_quantity: state.customUcAmount,
+            cost_uah: (state.customProduct.cost_uah / state.customProduct.uc_amount) * state.customUcAmount,
+            profit_uah: (state.customProduct.profit_uah / state.customProduct.uc_amount) * state.customUcAmount,
         };
+        addToCart(productData);
+        // Reset custom input
+        els.customUcInput.value = '';
+        if (els.customPriceDisplay) els.customPriceDisplay.textContent = '— ₴';
+        if (els.customQty) els.customQty.textContent = '1';
+        if (els.customAddBtn) els.customAddBtn.disabled = true;
+        state.customUcAmount = null;
+    }
+}
+
+function handleStepperClick(target, action) {
+    // Find if it's a product in the catalog or cart panel
+    const isCustom = target === 'custom';
+    const productId = isCustom ? null : parseInt(target, 10);
+
+    if (isCustom) {
+        // Custom package stepper
+        const currentQty = parseInt(els.customQty?.textContent || '1', 10);
+        const newQty = action === 'increase' ? currentQty + 1 : Math.max(1, currentQty - 1);
+        if (els.customQty) els.customQty.textContent = newQty;
+        return;
+    }
+
+    // For regular products, the stepper is on the product card - just update quantity display
+    // The actual cart addition happens when "В корзину" is clicked
+    const qtyEl = document.getElementById(`qty-${productId}`);
+    if (qtyEl) {
+        const currentQty = parseInt(qtyEl.textContent || '1', 10);
+        const newQty = action === 'increase' ? currentQty + 1 : Math.max(1, currentQty - 1);
+        qtyEl.textContent = newQty;
+    }
+}
+
+function handlePackageCardClick(e) {
+    // Handle clicks on package cards (excluding buttons)
+    const card = e.target.closest('.package-card');
+    if (!card) return;
+
+    // Let buttons handle their own clicks
+    if (e.target.closest('.stepper-btn') || e.target.closest('.package-add')) {
+        return;
+    }
+
+    const productId = parseInt(card.dataset.productId, 10);
+    const product = state.products.find(p => p.id === productId);
+    if (!product) return;
+
+    // Select product visually
+    document.querySelectorAll('.package-card').forEach(c => {
+        c.classList.toggle('selected', parseInt(c.dataset.productId, 10) === productId);
+    });
+
+    state.selectedProduct = product;
+    state.customUcAmount = null;
+
+    try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
+
+    // Add default quantity (from stepper) to cart
+    const qtyEl = document.getElementById(`qty-${productId}`);
+    const qty = qtyEl ? parseInt(qtyEl.textContent || '1', 10) : 1;
+
+    const productData = {
+        product_id: product.id,
+        name: product.name || `${product.uc_amount} UC`,
+        price_uah: product.price_uah,
+        uc_amount: product.uc_amount,
+        is_custom: false,
+        cost_uah: product.cost_uah || 0,
+        profit_uah: product.profit_uah || 0,
+    };
+
+    // Add multiple quantities
+    for (let i = 0; i < qty; i++) {
         addToCart(productData);
     }
 }
 
 function addToCart(productData) {
-    const existing = state.cart.find(item => item.product_id === productData.product_id && item.custom_quantity === productData.custom_quantity);
+    const existing = state.cart.find(item =>
+        item.product_id === productData.product_id &&
+        item.custom_quantity === productData.custom_quantity
+    );
+
     if (existing) {
         existing.quantity = (existing.quantity || 1) + 1;
     } else {
@@ -536,16 +802,25 @@ function addToCart(productData) {
             quantity: 1,
         });
     }
+
     updateCartUI();
     updateCartBadge();
     showToast(`${productData.name} добавлен в корзину`, 'success');
     try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
+
+    // Auto-open cart panel after a short delay (but not too aggressively)
+    const now = Date.now();
+    if (now - state.lastCartOpenTime > 2000) {
+        state.lastCartOpenTime = now;
+        setTimeout(() => openCartPanel(), 300);
+    }
 }
 
 function removeFromCart(index) {
     state.cart.splice(index, 1);
     updateCartUI();
     updateCartBadge();
+    updateCartPanelUI();
 }
 
 function updateCartQuantity(index, delta) {
@@ -559,126 +834,183 @@ function updateCartQuantity(index, delta) {
     item.quantity = newQty;
     updateCartUI();
     updateCartBadge();
+    updateCartPanelUI();
 }
 
 function updateCartUI() {
+    // This is for the old cart screen (kept for compatibility)
     const isEmpty = state.cart.length === 0;
-    els.cartEmpty.style.display = isEmpty ? 'block' : 'none';
-    els.cartItems.style.display = isEmpty ? 'none' : 'block';
-    els.cartCheckoutBtn.disabled = isEmpty;
+    const cartItems = document.getElementById('cart-items');
+    const cartEmpty = document.getElementById('cart-empty');
+    const cartTotalAmount = document.getElementById('cart-total-amount');
+    const cartCheckoutBtn = document.getElementById('cart-checkout-btn');
 
-    els.cartItems.innerHTML = '';
+    if (cartItems && cartEmpty && cartTotalAmount && cartCheckoutBtn) {
+        cartEmpty.style.display = isEmpty ? 'block' : 'none';
+        cartItems.style.display = isEmpty ? 'none' : 'block';
+        cartCheckoutBtn.disabled = isEmpty;
+
+        cartItems.innerHTML = '';
+        let total = 0;
+
+        state.cart.forEach((item, index) => {
+            const itemTotal = item.price_uah * item.quantity;
+            total += itemTotal;
+
+            const el = document.createElement('div');
+            el.className = 'cart-item';
+            el.innerHTML = `
+                <div class="cart-item-info">
+                    <div class="cart-item-name">${item.name}</div>
+                    <div class="cart-item-price">${formatPrice(item.price_uah)} ₴</div>
+                </div>
+                <div class="cart-item-qty">
+                    <button class="qty-btn" data-action="decrease" data-index="${index}">−</button>
+                    <span class="qty-value">${item.quantity}</span>
+                    <button class="qty-btn" data-action="increase" data-index="${index}">+</button>
+                </div>
+                <div class="cart-item-total">${formatPrice(itemTotal)} ₴</div>
+                <button class="cart-item-remove" data-index="${index}" aria-label="Удалить">×</button>
+            `;
+            cartItems.appendChild(el);
+        });
+
+        cartTotalAmount.textContent = `${formatPrice(total)} ₴`;
+
+        cartItems.querySelectorAll('.qty-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const index = parseInt(e.target.dataset.index, 10);
+                const action = e.target.dataset.action;
+                updateCartQuantity(index, action === 'increase' ? 1 : -1);
+            });
+        });
+        cartItems.querySelectorAll('.cart-item-remove').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const index = parseInt(e.target.dataset.index, 10);
+                removeFromCart(index);
+            });
+        });
+    }
+
+    // Update floating cart panel
+    updateCartPanelUI();
+}
+
+function updateCartPanelUI() {
+    if (!els.cartPanelItems || !els.cartPanelTotal) return;
+
+    const isEmpty = state.cart.length === 0;
     let total = 0;
 
+    if (isEmpty) {
+        els.cartPanelItems.innerHTML = `
+            <div class="cart-panel-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                </svg>
+                <p>Корзина пуста</p>
+            </div>
+        `;
+        els.cartPanelTotal.textContent = '0 ₴';
+        if (els.cartPanelCheckout) els.cartPanelCheckout.disabled = true;
+        return;
+    }
+
+    els.cartPanelItems.innerHTML = '';
     state.cart.forEach((item, index) => {
         const itemTotal = item.price_uah * item.quantity;
         total += itemTotal;
 
         const el = document.createElement('div');
-        el.className = 'cart-item';
+        el.className = 'cart-panel-item';
         el.innerHTML = `
-            <div class="cart-item-info">
-                <div class="cart-item-name">${item.name}</div>
-                <div class="cart-item-price">${formatPrice(item.price_uah)} ₴</div>
+            <div class="cart-panel-item-info">
+                <div class="cart-panel-item-name">${item.name}</div>
+                <div class="cart-panel-item-price">${formatPrice(item.price_uah)} ₴</div>
             </div>
-            <div class="cart-item-qty">
-                <button class="qty-btn" data-action="decrease" data-index="${index}">−</button>
-                <span class="qty-value">${item.quantity}</span>
-                <button class="qty-btn" data-action="increase" data-index="${index}">+</button>
+            <div class="cart-panel-item-qty">
+                <button class="cart-panel-qty-btn" data-action="decrease" data-index="${index}" aria-label="Уменьшить">−</button>
+                <span class="cart-panel-qty-value">${item.quantity}</span>
+                <button class="cart-panel-qty-btn" data-action="increase" data-index="${index}" aria-label="Увеличить">+</button>
             </div>
-            <div class="cart-item-total">${formatPrice(itemTotal)} ₴</div>
-            <button class="cart-item-remove" data-index="${index}" aria-label="Удалить">×</button>
+            <div class="cart-panel-item-total">${formatPrice(itemTotal)} ₴</div>
+            <button class="cart-panel-item-remove" data-index="${index}" aria-label="Удалить">×</button>
         `;
-        els.cartItems.appendChild(el);
+        els.cartPanelItems.appendChild(el);
     });
 
-    els.cartTotalAmount.textContent = `${formatPrice(total)} ₴`;
-
-    els.cartItems.querySelectorAll('.qty-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const index = parseInt(e.target.dataset.index, 10);
-            const action = e.target.dataset.action;
-            updateCartQuantity(index, action === 'increase' ? 1 : -1);
-        });
-    });
-    els.cartItems.querySelectorAll('.cart-item-remove').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const index = parseInt(e.target.dataset.index, 10);
-            removeFromCart(index);
-        });
-    });
+    els.cartPanelTotal.textContent = `${formatPrice(total)} ₴`;
+    if (els.cartPanelCheckout) els.cartPanelCheckout.disabled = false;
 }
 
 function updateCartBadge() {
     const badge = document.getElementById('cart-badge');
+    const panelCount = document.getElementById('cart-panel-count');
     const count = state.cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+
     if (badge) {
         badge.textContent = count;
         badge.style.display = count > 0 ? 'flex' : 'none';
     }
+    if (panelCount) {
+        panelCount.textContent = count;
+    }
 }
 
-function selectProduct(productId, customQuantity = null) {
-    const product = state.products.find(p => p.id === productId);
-    if (!product) return;
+function openCartPanel() {
+    if (els.cartPanel) {
+        els.cartPanel.classList.add('open');
+        try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
+    }
+}
 
-    document.querySelectorAll('.package-card').forEach(card => {
-        card.classList.toggle('selected', parseInt(card.dataset.productId, 10) === productId);
-    });
+function closeCartPanel() {
+    if (els.cartPanel) {
+        els.cartPanel.classList.remove('open');
+    }
+}
 
-    state.selectedProduct = product;
-    state.customUcAmount = customQuantity;
+function toggleCartPanel() {
+    if (els.cartPanel?.classList.contains('open')) {
+        closeCartPanel();
+    } else {
+        openCartPanel();
+    }
+}
+
+function setPurchaseMode(mode) {
+    state.purchaseMode = mode;
+
+    if (els.toggleId && els.toggleCode) {
+        els.toggleId.classList.toggle('active', mode === 'id');
+        els.toggleCode.classList.toggle('active', mode === 'code');
+    }
+    if (els.idFields && els.codeFields) {
+        els.idFields.classList.toggle('hidden', mode !== 'id');
+        els.codeFields.classList.toggle('hidden', mode !== 'code');
+    }
+
+    // Update summary label
+    if (els.summaryIdLabel) {
+        els.summaryIdLabel.textContent = mode === 'id' ? 'PUBG ID' : 'Код пополнения';
+    }
+    if (els.detailIdLabel) {
+        els.detailIdLabel.textContent = mode === 'id' ? 'PUBG ID' : 'Код пополнения';
+    }
+
+    // Clear validation states
+    if (els.pubgIdInput) {
+        clearFieldError(els.pubgIdInput);
+        els.pubgIdInput.value = '';
+    }
+    if (els.redeemCodeInput) {
+        clearFieldError(els.redeemCodeInput);
+        els.redeemCodeInput.value = '';
+    }
 
     try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
-
-    const productData = {
-        product_id: product.id,
-        name: product.name || `${product.uc_amount} UC`,
-        price_uah: product.price_uah,
-        uc_amount: product.uc_amount,
-        is_custom: false,
-    };
-    addToCart(productData);
-    showScreen('cart-screen');
-}
-
-function effectivePrice(product) {
-    if (product.is_custom && state.customUcAmount) {
-        const perUc = product.price_uah / product.uc_amount;
-        return perUc * state.customUcAmount;
-    }
-    return product.price_uah;
-}
-
-function showOrderScreen() {
-    els.orderSubtitle.textContent = state.cart.map(i => `${i.name} × ${i.quantity}`).join(', ');
-    const totalUc = state.cart.reduce((sum, item) => sum + item.uc_amount * item.quantity, 0);
-    const basePrice = state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
-
-    els.summaryPackage.textContent = `${totalUc} UC (${state.cart.length} поз.)`;
-    els.summaryPubg.textContent = '—';
-
-    els.promoRow.classList.add('hidden');
-    els.tipPercentDisplay.textContent = state.tipPercent;
-
-    els.orderForm.reset();
-    els.pubgIdInput.value = '';
-    els.promoCodeInput.value = '';
-    els.emailInput.value = '';
-    state.promoCode = null;
-    state.promoDiscount = 0;
-
-    els.tipButtons.forEach(btn => {
-        btn.classList.toggle('active', parseInt(btn.dataset.tip, 10) === state.tipPercent);
-    });
-    els.tipCustomInput.value = state.tipPercent;
-
-    clearFieldError(els.pubgIdInput);
-    els.promoSuccess.textContent = '';
-    els.promoError.textContent = '';
-
-    updateOrderSummary();
-    showScreen('order-screen');
 }
 
 function validatePubgId() {
@@ -695,7 +1027,26 @@ function validatePubgId() {
         els.pubgIdError.textContent = '';
     }
 
-    els.summaryPubg.textContent = value || '—';
+    els.summaryIdValue.textContent = value || '—';
+    updateOrderSummary();
+    return isValid;
+}
+
+function validateRedeemCode() {
+    const value = els.redeemCodeInput.value.trim();
+    const isValid = value.length >= 8; // Arbitrary minimum length for redeem codes
+
+    if (value === '') {
+        clearFieldError(els.redeemCodeInput);
+        els.redeemCodeError.textContent = '';
+    } else if (!isValid) {
+        setFieldError(els.redeemCodeInput, 'Введите корректный код пополнения');
+    } else {
+        setFieldSuccess(els.redeemCodeInput);
+        els.redeemCodeError.textContent = '';
+    }
+
+    els.summaryIdValue.textContent = value || '—';
     updateOrderSummary();
     return isValid;
 }
@@ -726,10 +1077,13 @@ async function applyPromoCode() {
     els.applyPromoBtn.textContent = 'Проверка...';
 
     try {
+        // Use first product in cart for promo validation
+        const firstProductId = state.cart[0]?.product_id;
+
         const response = await fetch(`${API_BASE}/api/orders/validate-promo`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code, product_id: state.selectedProduct?.id })
+            body: JSON.stringify({ code, product_id: firstProductId })
         });
 
         if (response.ok) {
@@ -737,6 +1091,7 @@ async function applyPromoCode() {
             state.promoCode = code;
             state.promoDiscount = data.discount_amount || 0;
             els.promoCodeInput.classList.add('success');
+            els.promoCodeInput.classList.remove('error');
             els.promoSuccess.textContent = `Промокод применён! Скидка: ${formatPrice(data.discount_amount)} ₴`;
             els.promoError.textContent = '';
         } else {
@@ -747,6 +1102,7 @@ async function applyPromoCode() {
         state.promoCode = null;
         state.promoDiscount = 0;
         els.promoCodeInput.classList.add('error');
+        els.promoCodeInput.classList.remove('success');
         els.promoError.textContent = error.message;
         els.promoSuccess.textContent = '';
     } finally {
@@ -763,7 +1119,9 @@ function selectTipPercent(percent) {
     els.tipButtons.forEach(btn => {
         btn.classList.toggle('active', parseInt(btn.dataset.tip, 10) === state.tipPercent);
     });
-    els.tipCustomInput.value = state.tipPercent;
+    if (els.tipCustomInput) {
+        els.tipCustomInput.value = state.tipPercent;
+    }
 
     updateOrderSummary();
 }
@@ -788,8 +1146,17 @@ function updateOrderSummary() {
         els.promoRow.classList.add('hidden');
     }
 
-    const pubgValid = /^\d{5,12}$/.test(els.pubgIdInput.value.trim());
-    els.submitOrderBtn.disabled = !pubgValid;
+    // Validate based on purchase mode
+    let isValid = false;
+    if (state.purchaseMode === 'id') {
+        isValid = /^\d{5,12}$/.test(els.pubgIdInput?.value.trim() || '');
+    } else {
+        isValid = (els.redeemCodeInput?.value.trim().length || 0) >= 8;
+    }
+
+    if (els.submitOrderBtn) {
+        els.submitOrderBtn.disabled = !isValid || state.cart.length === 0;
+    }
 }
 
 function getUserId() {
@@ -803,11 +1170,24 @@ function getUserId() {
 async function handleOrderSubmit(e) {
     e.preventDefault();
 
-    if (!validatePubgId()) {
-        showToast('Введите корректный PUBG ID', 'error');
-        els.pubgIdInput.focus();
-        return;
+    // Validate based on purchase mode
+    let isValid = false;
+    if (state.purchaseMode === 'id') {
+        isValid = validatePubgId();
+        if (!isValid) {
+            showToast('Введите корректный PUBG ID', 'error');
+            els.pubgIdInput.focus();
+            return;
+        }
+    } else {
+        isValid = validateRedeemCode();
+        if (!isValid) {
+            showToast('Введите корректный код пополнения', 'error');
+            els.redeemCodeInput.focus();
+            return;
+        }
     }
+
     if (!state.cart.length) {
         showToast('Корзина пуста', 'error');
         return;
@@ -819,9 +1199,12 @@ async function handleOrderSubmit(e) {
     }));
 
     const basePrice = state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
+
     const orderData = {
         product_id: state.cart[0].product_id,
-        pubg_id: els.pubgIdInput.value.trim(),
+        pubg_id: state.purchaseMode === 'id'
+            ? els.pubgIdInput.value.trim()
+            : `CODE:${els.redeemCodeInput.value.trim()}`,
         quantity: state.cart.reduce((sum, item) => sum + item.uc_amount * item.quantity, 0),
         tip: Math.round(basePrice * (state.tipPercent / 100) * 100) / 100,
         promo_code: state.promoCode,
@@ -831,7 +1214,13 @@ async function handleOrderSubmit(e) {
     };
 
     els.submitOrderBtn.disabled = true;
-    els.submitOrderBtn.textContent = 'Создание заказа...';
+    els.submitOrderBtn.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="spinning">
+            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+            <path d="M12 2a10 10 0 0 1 10 10" stroke-opacity="1"></path>
+        </svg>
+        Создание заказа...
+    `;
 
     try {
         const response = await fetch(`${API_BASE}/api/orders`, {
@@ -858,95 +1247,13 @@ async function handleOrderSubmit(e) {
         showToast(error.message, 'error');
     } finally {
         els.submitOrderBtn.disabled = false;
-        els.submitOrderBtn.textContent = 'Выбрать метод оплаты';
-    }
-}
-
-function openPaymentModal(order) {
-    els.paymentMethods.innerHTML = '';
-
-    const methods = [
-        { id: 'liqpay', name: 'Банковская карта', desc: 'Visa / Mastercard / Google Pay / Apple Pay · UAH', icon: '💳', provider: 'liqpay', recommended: true },
-        { id: 'monobank', name: 'Монобанк', desc: 'Оплата через приложение Монобанк', icon: '🏦', provider: 'monobank' },
-        { id: 'fondy', name: 'Карта (Fondy)', desc: 'Visa / Mastercard через Fondy', icon: '💳', provider: 'fondy' },
-        { id: 'wayforpay', name: 'WayForPay', desc: 'Карта, Google Pay, Apple Pay', icon: '💳', provider: 'wayforpay' },
-        { id: 'nowpayments', name: 'Криптовалюта', desc: 'USDT, BTC, ETH и другие', icon: '₿', provider: 'nowpayments' },
-    ];
-
-    methods.forEach(method => {
-        const el = document.createElement('div');
-        el.className = `payment-method${method.recommended ? ' recommended' : ''}`;
-        el.dataset.provider = method.provider;
-        el.innerHTML = `
-            ${method.recommended ? '<span class="payment-method-recommended">Рекомендуем</span>' : ''}
-            <div class="payment-method-icon">${method.icon}</div>
-            <div class="payment-method-info">
-                <div class="payment-method-name">${method.name}</div>
-                <div class="payment-method-desc">${method.desc}</div>
-            </div>
-            <span class="payment-method-arrow">›</span>
+        els.submitOrderBtn.innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            Перейти к оплате
         `;
-        el.addEventListener('click', () => selectPaymentMethod(method.provider, order.id));
-        els.paymentMethods.appendChild(el);
-    });
-
-    els.paymentModal.classList.remove('hidden');
-    try { tg.MainButton.hide(); } catch (e) { /* ignore */ }
-}
-
-function closePaymentModal() {
-    els.paymentModal.classList.add('hidden');
-}
-
-async function selectPaymentMethod(provider, orderId) {
-    closePaymentModal();
-
-    try {
-        showToast('Создание платежа...', 'info');
-
-        const response = await fetch(`${API_BASE}/api/orders/${orderId}/pay`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ provider })
-        });
-
-        if (!response.ok) {
-            const error = await response.json().catch(() => ({}));
-
-            // Handle specific error codes
-            if (response.status === 503) {
-                throw new Error(error.detail || 'Этот способ оплаты временно недоступен. Попробуйте другой.');
-            }
-            throw new Error(error.detail || 'Ошибка создания платежа');
-        }
-
-        const payment = await response.json();
-        state.orderData.payment_url = payment.payment_url;
-        state.orderData.payment_id = payment.payment_id;
-        state.orderData.payment_provider = provider;
-
-        showStatusScreen(orderId);
-        startStatusPolling(orderId);
-
-        tg.openLink(payment.payment_url);
-    } catch (error) {
-        showToast(error.message, 'error');
-        showStatusScreen(orderId);
     }
-}
-
-function showStatusScreen(orderId) {
-    showScreen('status-screen');
-
-    if (state.orderData) {
-        els.detailOrderId.textContent = `#${state.orderData.id}`;
-        els.detailPubg.textContent = state.orderData.pubg_id;
-        els.detailUc.textContent = `${state.orderData.quantity} UC`;
-        els.detailAmount.textContent = `${formatPrice(state.orderData.total_amount)} ₴`;
-        els.detailProvider.textContent = state.orderData.payment_provider?.toUpperCase() || '—';
-    }
-    els.statusSubtitle.textContent = `Заказ #${orderId}`;
-    updateStatusUI(state.orderData?.status || 'pending');
 }
 
 // ===================================
@@ -959,14 +1266,18 @@ function showPaymentScreen(orderId) {
 
     const order = state.orderData;
 
+    // Reset to step 1
+    els.paymentStepMethods.classList.remove('hidden');
+    els.paymentStepVerify.classList.add('hidden');
+    els.paymentPromoSection.classList.add('hidden');
+    els.paymentPromoInput.value = '';
+    els.paymentPromoSuccess.textContent = '';
+    els.paymentPromoError.textContent = '';
+
     // Order ID
     els.paymentOrderId.textContent = `#${order.id}`;
 
     // Order details
-    const totalUc = state.cart.length > 0
-        ? state.cart.reduce((sum, item) => sum + item.uc_amount * item.quantity, 0)
-        : order.quantity;
-
     const itemsHtml = state.cart.length > 0
         ? state.cart.map(item => `
             <div class="payment-order-item">
@@ -981,10 +1292,14 @@ function showPaymentScreen(orderId) {
             </div>
         `;
 
+    // Determine label for ID/code
+    const idLabel = order.pubg_id?.startsWith('CODE:') ? 'Код пополнения' : 'PUBG ID';
+    const idValue = order.pubg_id?.startsWith('CODE:') ? order.pubg_id.slice(5) : order.pubg_id;
+
     els.paymentOrderDetails.innerHTML = `
         <div class="payment-order-item">
-            <span class="payment-order-item-label">PUBG ID</span>
-            <span class="payment-order-item-value">${order.pubg_id}</span>
+            <span class="payment-order-item-label">${idLabel}</span>
+            <span class="payment-order-item-value">${idValue}</span>
         </div>
         ${itemsHtml}
     `;
@@ -1002,34 +1317,22 @@ function renderPaymentMethods(amount) {
     const methods = [
         {
             id: 'liqpay',
-            name: 'Банковская карта',
-            desc: 'Visa / Mastercard / Google Pay / Apple Pay · UAH',
+            name: 'Карта Украины (Visa / Mastercard)',
+            desc: `Оплата картой Visa / Mastercard / Google Pay / Apple Pay · ${formatPrice(amount)} ₴`,
             icon: '💳',
             recommended: true,
         },
         {
             id: 'monobank',
-            name: 'Монобанк',
-            desc: 'Оплата через приложение Монобанк',
+            name: 'Монобанк / ПриватБанк',
+            desc: `Оплата через приложение Монобанк или Приват24 · ${formatPrice(amount)} ₴`,
             icon: '🏦',
         },
         {
-            id: 'fondy',
-            name: 'Карта (Fondy)',
-            desc: 'Visa / Mastercard через Fondy',
-            icon: '💳',
-        },
-        {
-            id: 'wayforpay',
-            name: 'WayForPay',
-            desc: 'Карта, Google Pay, Apple Pay',
-            icon: '💳',
-        },
-        {
             id: 'nowpayments',
-            name: 'Криптовалюта',
-            desc: 'USDT, BTC, ETH и другие',
-            icon: '₿',
+            name: 'Криптовалюта (USDT)',
+            desc: `Оплата USDT (TRC20 / ERC20) · ${formatPrice(amount)} ₴`,
+            icon: '💎',
         },
     ];
 
@@ -1067,7 +1370,7 @@ async function selectPaymentMethod(provider, orderId) {
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
 
-            // Handle specific error codes
+            // Handle specific error codes - graceful fallback for unconfigured providers
             if (response.status === 503) {
                 throw new Error(error.detail || 'Этот способ оплаты временно недоступен. Попробуйте другой.');
             }
@@ -1079,34 +1382,176 @@ async function selectPaymentMethod(provider, orderId) {
         state.orderData.payment_id = payment.payment_id;
         state.orderData.payment_provider = provider;
 
-        showStatusScreen(orderId);
-        startStatusPolling(orderId);
-
-        // Open payment URL in Telegram Web App
-        tg.openLink(payment.payment_url);
+        // Show verification screen instead of directly going to status
+        showVerificationScreen(orderId);
     } catch (error) {
         showToast(error.message, 'error');
-        showStatusScreen(orderId);
     }
 }
 
+function showVerificationScreen(orderId) {
+    // Switch to step 2
+    els.paymentStepMethods.classList.add('hidden');
+    els.paymentStepVerify.classList.remove('hidden');
+
+    if (!state.orderData) return;
+
+    const order = state.orderData;
+
+    // Determine label for ID/code
+    const idLabel = order.pubg_id?.startsWith('CODE:') ? 'Код пополнения' : 'PUBG ID';
+    const idValue = order.pubg_id?.startsWith('CODE:') ? order.pubg_id.slice(5) : order.pubg_id;
+
+    // Get nickname from Telegram
+    const nickname = tg.initDataUnsafe?.user?.username
+        ? `@${tg.initDataUnsafe.user.username}`
+        : (tg.initDataUnsafe?.user?.first_name || '—');
+
+    els.verifyOrderId.textContent = `#${order.id}`;
+    els.verifyPubgId.textContent = idValue;
+    els.verifyNickname.textContent = nickname;
+    els.verifyPurchase.textContent = `${order.quantity} UC`;
+    els.verifyTotal.textContent = `${formatPrice(order.total_amount)} ₴`;
+    els.verifyPayAmount.textContent = `${formatPrice(order.total_amount)} ₴`;
+
+    startStatusPolling(orderId);
+}
+
+async function checkPaymentStatus() {
+    if (!state.currentOrderId) return;
+
+    try {
+        showToast('Проверка статуса...', 'info');
+
+        const response = await fetch(`${API_BASE}/api/orders/${state.currentOrderId}`);
+        if (!response.ok) throw new Error('Ошибка проверки');
+
+        const order = await response.json();
+
+        if (order.status !== state.orderData?.status) {
+            state.orderData = { ...state.orderData, ...order };
+            updateStatusUI(order.status);
+        }
+
+        if (['paid', 'delivering', 'delivered'].includes(order.status)) {
+            showToast('Оплата получена!', 'success');
+            showScreen('status-screen');
+        } else if (order.status === 'pending') {
+            showToast('Оплата пока не получена. Ожидайте или попробуйте позже.', 'info');
+        } else {
+            showToast(`Статус: ${order.status}`, 'info');
+        }
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function applyPaymentPromoCode() {
+    const code = els.paymentPromoInput.value.trim().toUpperCase();
+    if (!code) return;
+
+    els.paymentPromoApply.disabled = true;
+    els.paymentPromoApply.textContent = 'Проверка...';
+
+    try {
+        // Use first product in cart for promo validation (but we need to handle this differently for existing order)
+        const firstProductId = state.orderData?.product_id || 1;
+
+        const response = await fetch(`${API_BASE}/api/orders/validate-promo`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code, product_id: firstProductId })
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            state.promoCode = code;
+            state.promoDiscount = data.discount_amount || 0;
+            els.paymentPromoInput.classList.add('success');
+            els.paymentPromoInput.classList.remove('error');
+            els.paymentPromoSuccess.textContent = `Промокод применён! Скидка: ${formatPrice(data.discount_amount)} ₴`;
+            els.paymentPromoError.textContent = '';
+
+            // Recalculate order total with discount
+            recalculateOrderWithPromo();
+        } else {
+            const error = await response.json();
+            throw new Error(error.detail || 'Неверный промокод');
+        }
+    } catch (error) {
+        state.promoCode = null;
+        state.promoDiscount = 0;
+        els.paymentPromoInput.classList.add('error');
+        els.paymentPromoInput.classList.remove('success');
+        els.paymentPromoError.textContent = error.message;
+        els.paymentPromoSuccess.textContent = '';
+    } finally {
+        els.paymentPromoApply.disabled = false;
+        els.paymentPromoApply.textContent = 'Применить';
+    }
+}
+
+function recalculateOrderWithPromo() {
+    if (!state.orderData) return;
+
+    const baseAmount = state.orderData.base_amount || state.orderData.total_amount;
+    const tipAmount = state.orderData.tip || 0;
+    const newTotal = Math.max(0, baseAmount + tipAmount - state.promoDiscount);
+
+    // Update the order via API (need backend endpoint)
+    // For now just update the display
+    els.verifyTotal.textContent = `${formatPrice(newTotal)} ₴`;
+    els.verifyPayAmount.textContent = `${formatPrice(newTotal)} ₴`;
+    els.paymentTotalAmount.textContent = `${formatPrice(newTotal)} ₴`;
+
+    // Update order data
+    state.orderData.total_amount = newTotal;
+}
+
+function showStatusScreen(orderId) {
+    showScreen('status-screen');
+
+    if (state.orderData) {
+        els.detailOrderId.textContent = `#${state.orderData.id}`;
+
+        // Determine label for ID/code
+        const idLabel = state.orderData.pubg_id?.startsWith('CODE:') ? 'Код пополнения' : 'PUBG ID';
+        const idValue = state.orderData.pubg_id?.startsWith('CODE:') ? state.orderData.pubg_id.slice(5) : state.orderData.pubg_id;
+
+        els.detailIdLabel.textContent = idLabel;
+        els.detailIdValue.textContent = idValue;
+        els.detailUc.textContent = `${state.orderData.quantity} UC`;
+        els.detailAmount.textContent = `${formatPrice(state.orderData.total_amount)} ₴`;
+        els.detailProvider.textContent = state.orderData.payment_provider?.toUpperCase() || '—';
+    }
+    els.statusSubtitle.textContent = `Заказ #${orderId}`;
+    updateStatusUI(state.orderData?.status || 'pending');
+}
 
 function updateStatusUI(status) {
     const statusConfig = {
-        pending: { icon: '⏳', title: 'Ожидание оплаты', desc: 'Оплатите заказ выбранным способом', showPayBtn: !!state.orderData?.payment_url },
-        paid: { icon: '✅', title: 'Оплачено!', desc: 'Админ вышлет UC в течение 5–30 минут', showPayBtn: false },
-        delivering: { icon: '🚀', title: 'Выдача UC...', desc: 'Пополняем ваш счёт', showPayBtn: false },
-        delivered: { icon: '🎉', title: 'UC зачислены!', desc: 'Проверьте баланс в игре. Спасибо за покупку!', showPayBtn: false },
-        failed: { icon: '❌', title: 'Ошибка оплаты', desc: 'Оплата не прошла. Попробуйте снова.', showPayBtn: !!state.orderData?.payment_url },
-        cancelled: { icon: '🚫', title: 'Отменён', desc: 'Заказ был отменён.', showPayBtn: false },
+        pending: { iconClass: 'icon-pending', title: 'Ожидание оплаты', desc: 'Оплатите заказ выбранным способом', showPayBtn: !!state.orderData?.payment_url },
+        paid: { iconClass: 'icon-paid', title: 'Оплачено!', desc: 'Админ вышлет UC в течение 5–30 минут', showPayBtn: false },
+        delivering: { iconClass: 'icon-delivering', title: 'Выдача UC...', desc: 'Пополняем ваш счёт', showPayBtn: false },
+        delivered: { iconClass: 'icon-delivered', title: 'UC зачислены!', desc: 'Проверьте баланс в игре. Спасибо за покупку!', showPayBtn: false },
+        failed: { iconClass: 'icon-paid', title: 'Ошибка оплаты', desc: 'Оплата не прошла. Попробуйте снова.', showPayBtn: !!state.orderData?.payment_url },
+        cancelled: { iconClass: 'icon-paid', title: 'Отменён', desc: 'Заказ был отменён.', showPayBtn: false },
     };
 
     const config = statusConfig[status] || statusConfig.pending;
 
-    els.statusIcon.textContent = config.icon;
+    // Update status icon
+    if (els.statusIcon) {
+        // Hide all icons, show only current
+        const icons = els.statusIcon.querySelectorAll('svg');
+        icons.forEach(icon => icon.style.display = 'none');
+        const currentIcon = els.statusIcon.querySelector(`.${config.iconClass}`);
+        if (currentIcon) currentIcon.style.display = 'block';
+    }
+
     els.statusTitle.textContent = config.title;
     els.statusDescription.textContent = config.desc;
-    els.payBtn.style.display = config.showPayBtn ? 'flex' : 'none';
+    if (els.payBtn) els.payBtn.style.display = config.showPayBtn ? 'flex' : 'none';
 
     const statuses = ['pending', 'paid', 'delivering', 'delivered'];
     const currentIndex = statuses.indexOf(status);
@@ -1118,6 +1563,13 @@ function updateStatusUI(status) {
         if (i < currentIndex) item.classList.add('completed');
         else if (i === currentIndex) item.classList.add('active');
     });
+
+    // Update progress bar height
+    const timeline = document.getElementById('status-timeline');
+    if (timeline) {
+        const progressPercent = ((currentIndex + 1) / statuses.length) * 100;
+        timeline.style.setProperty('--progress-height', `${progressPercent}%`);
+    }
 
     const timeEl = document.getElementById(`time-${status}`);
     if (timeEl && !timeEl.textContent.trim().startsWith('—')) return;
@@ -1187,32 +1639,90 @@ function showToast(message, type = 'info') {
 
 function renderDemoCatalog() {
     state.products = [
-        { id: 1, uc_amount: 60, name: '60 UC', description: 'Мини пакет', price_uah: 35, is_custom: false },
-        { id: 2, uc_amount: 325, name: '325 UC', description: 'Популярный выбор', price_uah: 165, is_custom: false },
-        { id: 3, uc_amount: 660, name: '660 UC', description: 'С бонусом', price_uah: 320, is_custom: false },
-        { id: 4, uc_amount: 1800, name: '1800 UC', description: 'Максимум выгоды', price_uah: 850, is_custom: false },
-        { id: 5, uc_amount: 1000, name: 'Своё количество', description: 'От 60 до 10000 UC', price_uah: 500, is_custom: true, min_uc: 60, max_uc: 10000 },
+        { id: 1, uc_amount: 60, name: '60 UC', description: 'Мини пакет — для небольших покупок', price_uah: 49, cost_uah: 35, profit_uah: 14, is_custom: false },
+        { id: 2, uc_amount: 325, name: '325 UC', description: '300 + 25 UC бонус', price_uah: 230, cost_uah: 170, profit_uah: 60, is_custom: false },
+        { id: 3, uc_amount: 660, name: '660 UC', description: '600 + 60 UC бонус', price_uah: 460, cost_uah: 340, profit_uah: 120, is_custom: false },
+        { id: 4, uc_amount: 1800, name: '1800 UC', description: '1500 + 300 UC бонус', price_uah: 1150, cost_uah: 850, profit_uah: 300, is_custom: false },
+        { id: 5, uc_amount: 3850, name: '3850 UC', description: '3000 + 850 UC бонус', price_uah: 2300, cost_uah: 1700, profit_uah: 600, is_custom: false },
+        { id: 6, uc_amount: 8100, name: '8100 UC', description: '6000 + 2100 UC бонус', price_uah: 4600, cost_uah: 3400, profit_uah: 1200, is_custom: false },
+        { id: 7, uc_amount: 1000, name: 'Своё количество', description: 'Введите нужное количество UC (от 60 до 10000)', price_uah: 500, cost_uah: 375, profit_uah: 125, is_custom: true, min_uc: 60, max_uc: 10000 },
     ];
     renderPackages();
     updateCustomPackageUI();
     showToast('Демо-режим: тестовые цены', 'warning');
 }
 
+// PWA Installation
+let deferredPrompt = null;
+
+function checkPwaInstall() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (els.pwaInstallBtn) {
+            els.pwaInstallBtn.classList.remove('hidden');
+        }
+    });
+
+    // Also show on iOS
+    if (navigator.standalone === false && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+        if (els.pwaInstallBtn) {
+            els.pwaInstallBtn.classList.remove('hidden');
+        }
+    }
+}
+
+function promptPwaInstall() {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                showToast('Приложение установлено!', 'success');
+            }
+            deferredPrompt = null;
+            if (els.pwaInstallBtn) {
+                els.pwaInstallBtn.classList.add('hidden');
+            }
+        });
+    } else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+        showToast('Для установки: нажмите "Поделиться" → "На экран "Домой"', 'info');
+    }
+}
+
+// Add spinning animation for submit button
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    .spinning {
+        animation: spin 0.8s linear infinite;
+    }
+`;
+document.head.appendChild(style);
+
 try {
     tg.BackButton.onClick(() => {
         const active = document.querySelector('.screen.active');
-        if (active?.id === 'order-screen') showScreen('cart-screen');
-        else if (active?.id === 'cart-screen') showScreen('catalog-screen');
-        else if (active?.id === 'catalog-screen') showScreen('main-menu-screen');
-        else if (active?.id !== 'status-screen') tg.close();
+        if (active?.id === 'order-screen') {
+            closeCartPanel();
+            showScreen('catalog-screen');
+        } else if (active?.id === 'catalog-screen') {
+            tg.close();
+        } else if (active?.id !== 'status-screen' && active?.id !== 'payment-screen') {
+            tg.close();
+        }
     });
 } catch (e) { /* ignore */ }
 
 try {
     new MutationObserver(() => {
         const active = document.querySelector('.screen.active');
-        if (active?.id === 'order-screen' || active?.id === 'status-screen' || active?.id === 'cart-screen') tg.BackButton.show();
-        else tg.BackButton.hide();
+        if (active?.id === 'order-screen' || active?.id === 'status-screen' || active?.id === 'payment-screen') {
+            tg.BackButton.show();
+        } else {
+            tg.BackButton.hide();
+        }
     }).observe(document.getElementById('main-content'), { childList: true, subtree: true, attributes: true });
 } catch (e) { /* ignore */ }
 

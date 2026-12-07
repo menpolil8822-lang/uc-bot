@@ -3,182 +3,119 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0e141b">
+    <meta name="theme-color" content="#0B0F0D">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Vendetta UC">
     <title>Vendetta UC — 24/7</title>
+    <link rel="manifest" href="/static/manifest.json">
     <link rel="stylesheet" href="/static/styles.css">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
     <div id="app">
-        <!-- Brand header -->
-        <div class="brand-header">
-            <h1 class="brand-title">Vendetta UC
-                <span class="brand-sub">24/7</span>
-            </h1>
-        </div>
-
-        <!-- Main Menu Screen - Restructured per requirements -->
-        <section class="screen" id="main-menu-screen">
-            <div class="menu-sections">
-                <!-- Section 1: Catalog -->
-                <div class="menu-section">
-                    <h3 class="menu-section-title">Каталог</h3>
-                    <div class="menu-grid" id="main-menu-catalog">
-                        <button class="menu-item-btn" data-action="open-catalog">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 3v12M5 10h14M5 16h14M8 6h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/>
-                            </svg>
-                            <span>Открыть весь ассортимент</span>
-                        </button>
-                        <button class="menu-item-btn" data-action="open-pubg">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="10"/>
-                                <polyline points="18 20 12 12 6 20"/>
-                            </svg>
-                            <span>Товары PUBG</span>
-                        </button>
+        <!-- Floating Cart Panel -->
+        <aside class="cart-panel" id="cart-panel" role="dialog" aria-label="Корзина">
+            <div class="cart-panel-handle" id="cart-panel-handle">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 5v14M19 12H5"/>
+                </svg>
+                <span class="cart-panel-count" id="cart-panel-count">0</span>
+            </div>
+            <div class="cart-panel-content">
+                <div class="cart-panel-header">
+                    <h2>Корзина</h2>
+                    <button class="cart-panel-close" id="cart-panel-close" aria-label="Закрыть">×</button>
+                </div>
+                <div class="cart-panel-items" id="cart-panel-items">
+                    <div class="cart-panel-empty">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <circle cx="9" cy="21" r="1"></circle>
+                            <circle cx="20" cy="21" r="1"></circle>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                        </svg>
+                        <p>Корзина пуста</p>
                     </div>
                 </div>
-
-                <!-- Section 2: Promos -->
-                <div class="menu-section">
-                    <h3 class="menu-section-title">Акции</h3>
-                    <div class="menu-grid" id="main-menu-promos">
-                        <button class="menu-item-btn" data-action="open-promos">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 2L3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-9-5z"/>
-                            </svg>
-                            <span>Промокоды</span>
-                        </button>
+                <div class="cart-panel-footer">
+                    <div class="cart-panel-total">
+                        <span>Итого</span>
+                        <span id="cart-panel-total">0 ₴</span>
                     </div>
-                </div>
-
-                <!-- Section 3: Referrals / Earn -->
-                <div class="menu-section">
-                    <h3 class="menu-section-title">Заработок</h3>
-                    <div class="menu-grid" id="main-menu-earn">
-                        <button class="menu-item-btn" data-action="open-referral">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                                <circle cx="9" cy="7" r="4"/>
-                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                            </svg>
-                            <span>Пригласи друга — получи UC</span>
-                        </button>
-                        <button class="menu-item-btn" data-action="open-bonuses">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                                <circle cx="12" cy="7" r="4"/>
-                            </svg>
-                            <span>Бонусы за активность</span>
-                        </button>
-                    </div>
+                    <button class="btn btn-primary btn-full btn-lg" id="cart-panel-checkout">Оформить заказ</button>
                 </div>
             </div>
-        </section>
+        </aside>
 
         <!-- Top bar -->
-        <header class="header">
+        <header class="header" id="header">
             <div class="header-left">
-                <span class="logo">Магазин</span>
+                <span class="logo">Vendetta UC <span class="logo-sub">24/7</span></span>
             </div>
             <div class="header-right">
-                <button class="btn-icon" id="cart-btn" aria-label="Корзина">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="9" cy="21" r="1"></circle>
-                        <circle cx="20" cy="21" r="1"></circle>
-                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                <button class="btn-icon" id="profile-btn" aria-label="Профиль">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M8 14s1.66-5 4-5 5 1.66 5 4-1.66 5-4 5H6a2 2 0 0 1-2-2z"/>
                     </svg>
-                    <span class="cart-badge" id="cart-badge">0</span>
                 </button>
             </div>
         </header>
 
         <!-- Main Content -->
         <main class="main" id="main-content">
-            <!-- ============ CATALOG ============ -->
+            <!-- ============ CATALOG SCREEN ============ -->
             <section class="screen active" id="catalog-screen">
-                <!-- Search -->
-                <div class="search-row">
-                    <button class="search-back" aria-label="Назад">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polyline points="15 18 9 12 15 6"></polyline>
-                        </svg>
-                    </button>
-                    <div class="search-input-wrap">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                        <input type="search" id="search-input" placeholder="Поиск" autocomplete="off">
-                    </div>
+                <div class="catalog-header">
+                    <h1>PUBG Mobile UC</h1>
+                    <p class="catalog-subtitle">Выберите пакет UC</p>
                 </div>
 
-                <!-- Games carousel -->
-                <h2 class="section-title">PUBG Mobile</h2>
-                <div class="games-scroll" id="games-scroll">
-                    <div class="game-card active">
-                        <div class="game-card-art">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 3v12M5 10h14M5 16h14M8 6h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/>
-                            </svg>
+                <!-- Custom package card -->
+                <div class="package-card custom-package" id="custom-package-card">
+                    <div class="package-visual custom-visual">
+                        <div class="custom-input-wrap">
+                            <input type="number" id="custom-uc-input" placeholder="Кол-во UC" min="60" max="10000" step="10" inputmode="numeric">
+                            <span class="custom-suffix">UC</span>
                         </div>
-                        <span class="game-card-name">UC</span>
+                        <div class="custom-price-display" id="custom-price-display">— ₴</div>
                     </div>
-                </div>
-
-                <!-- Tabs -->
-                <div class="tabs">
-                    <button class="tab active" data-tab="regular">Обычные UC</button>
-                    <button class="tab" data-tab="promo">Акционные UC</button>
-                </div>
-
-                <!-- Custom amount -->
-                <div class="custom-block">
-                    <div class="custom-label">Купить своё количество</div>
-                    <div class="custom-field">
-                        <input type="number" id="custom-uc-input" placeholder="Количество UC" min="60" max="10000" step="10">
-                        <span class="custom-suffix">UC</span>
+                    <div class="package-info">
+                        <h3>Своё количество</h3>
+                        <p class="package-desc">Введите нужное количество UC (от 60 до 10000)</p>
                     </div>
-                    <div class="custom-hint">
-                        <span>Мин. 60 · Макс. 10000</span>
-                        <span class="custom-price" id="custom-price"></span>
+                    <div class="package-stepper" id="custom-stepper">
+                        <button class="stepper-btn stepper-decrease" data-target="custom" aria-label="Уменьшить">−</button>
+                        <span class="stepper-value" id="custom-qty">1</span>
+                        <button class="stepper-btn stepper-increase" data-target="custom" aria-label="Увеличить">+</button>
                     </div>
-                    <button class="btn btn-primary btn-full" id="custom-select-btn" disabled style="margin-top: 12px;">
-                        Купить
+                    <button class="btn btn-primary btn-full package-add" id="custom-add-btn" disabled>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="9" cy="21" r="1"></circle>
+                            <circle cx="20" cy="21" r="1"></circle>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                        </svg>
+                        В корзину
                     </button>
                 </div>
 
-                <!-- Packages -->
+                <!-- Regular packages grid -->
                 <div class="packages-grid" id="packages-grid">
                     <!-- Rendered by app.js -->
                 </div>
+
+                <!-- PWA Install Button -->
+                <button class="btn btn-secondary btn-full pwa-install-btn hidden" id="pwa-install-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    Установить приложение
+                </button>
             </section>
 
-            <!-- ============ CART ============ -->
-            <section class="screen" id="cart-screen">
-                <div class="screen-header">
-                    <h1>Корзина</h1>
-                    <p class="subtitle">Выбранные позиции</p>
-                </div>
-                <div class="cart-empty" id="cart-empty">
-                    <div class="empty-icon">🛒</div>
-                    <p>Товаров нет</p>
-                </div>
-                <div class="cart-items" id="cart-items">
-                    <!-- Rendered by app.js -->
-                </div>
-                <div class="cart-footer">
-                    <div class="cart-total">
-                        <span>Итого</span>
-                        <span id="cart-total-amount">0 ₴</span>
-                    </div>
-                    <button class="btn btn-primary btn-full btn-lg" id="cart-checkout-btn">Оформить заказ</button>
-                </div>
-            </section>
-
-            <!-- ============ ORDER ============ -->
+            <!-- ============ ORDER SCREEN ============ -->
             <section class="screen" id="order-screen">
                 <div class="screen-header">
                     <h1>Оформление заказа</h1>
@@ -186,11 +123,37 @@
                 </div>
 
                 <form id="order-form" class="order-form">
-                    <div class="form-group">
+                    <!-- Buy by ID / Buy by Code Toggle -->
+                    <div class="purchase-toggle" id="purchase-toggle">
+                        <button type="button" class="toggle-btn active" data-mode="id" id="toggle-id">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="12" cy="7" r="4"></circle>
+                            </svg>
+                            По ID
+                        </button>
+                        <button type="button" class="toggle-btn" data-mode="code" id="toggle-code">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2L3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-9-5z"></path>
+                            </svg>
+                            По коду
+                        </button>
+                    </div>
+
+                    <!-- Buy by ID fields -->
+                    <div class="form-group" id="id-fields">
                         <label for="pubg-id">Ваш PUBG ID <span class="required">*</span></label>
                         <input type="text" id="pubg-id" name="pubg_id" placeholder="5–12 цифр" inputmode="numeric" pattern="\d{5,12}" required autocomplete="off">
                         <span class="field-hint">Профиль → Настройки → Основные</span>
                         <span class="field-error" id="pubg-id-error"></span>
+                    </div>
+
+                    <!-- Buy by Code fields -->
+                    <div class="form-group hidden" id="code-fields">
+                        <label for="redeem-code">Код пополнения <span class="required">*</span></label>
+                        <input type="text" id="redeem-code" name="redeem_code" placeholder="Введите код пополнения" autocomplete="off" required style="text-transform: uppercase;">
+                        <span class="field-hint">Код получается при покупке на сайте партнёра</span>
+                        <span class="field-error" id="redeem-code-error"></span>
                     </div>
 
                     <div class="form-group">
@@ -207,10 +170,10 @@
                         <label for="tip">Чаевые (опционально)</label>
                         <div class="tip-selector">
                             <button type="button" class="tip-btn active" data-tip="0">0%</button>
-            <button type="button" class="tip-btn" data-tip="5">5%</button>
-            <button type="button" class="tip-btn" data-tip="10">10%</button>
-            <button type="button" class="tip-btn" data-tip="15">15%</button>
-            <input type="number" id="tip" name="tip" value="0" min="0" max="100" step="1" class="tip-custom" placeholder="Свой %">
+                            <button type="button" class="tip-btn" data-tip="5">5%</button>
+                            <button type="button" class="tip-btn" data-tip="10">10%</button>
+                            <button type="button" class="tip-btn" data-tip="15">15%</button>
+                            <input type="number" id="tip" name="tip" value="0" min="0" max="100" step="1" class="tip-custom" placeholder="Свой %">
                         </div>
                         <span class="field-hint">Процент от суммы заказа</span>
                     </div>
@@ -227,15 +190,15 @@
                             <span id="summary-package">—</span>
                         </div>
                         <div class="summary-row">
-                            <span>PUBG ID</span>
-                            <span id="summary-pubg">—</span>
+                            <span id="summary-id-label">PUBG ID</span>
+                            <span id="summary-id-value">—</span>
                         </div>
                         <div class="summary-row">
                             <span>Базовая цена</span>
                             <span id="summary-base">—</span>
                         </div>
                         <div class="summary-row">
-                            <span>Чаевые (<span id="tip-percent">5</span>%)</span>
+                            <span>Чаевые (<span id="tip-percent">0</span>%)</span>
                             <span id="summary-tip">—</span>
                         </div>
                         <div class="summary-row promo-row hidden" id="promo-row">
@@ -249,12 +212,15 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-full btn-lg" id="submit-order-btn">
-                        Выбрать метод оплаты
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                        Перейти к оплате
                     </button>
                 </form>
             </section>
 
-            <!-- ============ STATUS ============ -->
+            <!-- ============ STATUS SCREEN ============ -->
             <section class="screen" id="status-screen">
                 <div class="screen-header">
                     <h1>Статус заказа</h1>
@@ -262,7 +228,25 @@
                 </div>
 
                 <div class="status-card" id="status-card">
-                    <div class="status-icon" id="status-icon">⏳</div>
+                    <div class="status-icon" id="status-icon">
+                        <svg class="icon-pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <svg class="icon-paid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                        <svg class="icon-delivering" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <svg class="icon-delivered" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                    </div>
                     <h2 class="status-title" id="status-title">Ожидание оплаты</h2>
                     <p class="status-description" id="status-description">Оплатите заказ выбранным способом</p>
 
@@ -272,8 +256,8 @@
                             <span class="detail-value" id="detail-order-id">#—</span>
                         </div>
                         <div class="detail-item">
-                            <span class="detail-label">PUBG ID</span>
-                            <span class="detail-value" id="detail-pubg">—</span>
+                            <span class="detail-label" id="detail-id-label">PUBG ID</span>
+                            <span class="detail-value" id="detail-id-value">—</span>
                         </div>
                         <div class="detail-item">
                             <span class="detail-label">UC</span>
@@ -285,21 +269,13 @@
                         </div>
                         <div class="detail-item">
                             <span class="detail-label">Способ оплаты</span>
-            <span class="detail-value" id="detail-provider">—</span>
+                            <span class="detail-value" id="detail-provider">—</span>
                         </div>
-                    </div>
-
-                    <div class="status-actions" id="status-actions">
-                        <button class="btn btn-primary btn-full" id="pay-btn" style="display: none;">
-                            Оплатить сейчас
-                        </button>
-                        <button class="btn btn-secondary btn-full" id="copy-id-btn">
-                            Скопировать ID заказа
-                        </button>
                     </div>
 
                     <div class="status-timeline" id="status-timeline">
                         <div class="timeline-item active" data-status="pending">
+                            <div class="timeline-connector"></div>
                             <div class="timeline-dot"></div>
                             <div class="timeline-content">
                                 <span class="timeline-label">Создан</span>
@@ -307,6 +283,7 @@
                             </div>
                         </div>
                         <div class="timeline-item" data-status="paid">
+                            <div class="timeline-connector"></div>
                             <div class="timeline-dot"></div>
                             <div class="timeline-content">
                                 <span class="timeline-label">Оплачен</span>
@@ -314,6 +291,7 @@
                             </div>
                         </div>
                         <div class="timeline-item" data-status="delivering">
+                            <div class="timeline-connector"></div>
                             <div class="timeline-dot"></div>
                             <div class="timeline-content">
                                 <span class="timeline-label">Выдача</span>
@@ -328,10 +306,26 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="status-actions" id="status-actions">
+                        <button class="btn btn-primary btn-full" id="pay-btn" style="display: none;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            </svg>
+                            Оплатить сейчас
+                        </button>
+                        <button class="btn btn-secondary btn-full" id="copy-id-btn">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            Скопировать ID заказа
+                        </button>
+                    </div>
                 </div>
             </section>
 
-            <!-- ============ PROFILE ============ -->
+            <!-- ============ PROFILE SCREEN ============ -->
             <section class="screen" id="profile-screen">
                 <div class="screen-header">
                     <h1>Профиль</h1>
@@ -339,7 +333,7 @@
                 </div>
 
                 <div class="profile-card">
-                    <div class="profile-avatar">
+                    <div class="profile-avatar" id="profile-avatar">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                             <circle cx="12" cy="12" r="10"/>
                             <path d="M8 14s1.66-5 4-5 5 1.66 5 4-1.66 5-4 5H6a2 2 0 0 1-2-2z"/>
@@ -350,12 +344,26 @@
                 </div>
 
                 <div class="profile-section">
-                    <h3 class="profile-section-title">🔗 Реферальная ссылка</h3>
+                    <h3 class="profile-section-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        Реферальная ссылка
+                    </h3>
                     <div class="referral-link-wrap">
-                        <input type="text" id="referral-link" readonly class="referral-link-input">
-                        <button class="btn btn-secondary" id="copy-referral-btn">Копировать</button>
+                        <input type="text" id="referral-link" readonly class="referral-link-input" placeholder="Загрузка...">
+                        <button class="btn btn-secondary" id="copy-referral-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            Копировать
+                        </button>
                     </div>
-                    <p class="referral-hint">Пригласите друга — получите бонус 50 UC при его первом заказе!</p>
+                    <p class="referral-hint">Пригласите друга — получите <strong>50 UC</strong> при его первом заказе!</p>
                     <div class="referral-stats" id="referral-stats">
                         <div class="stat-item">
                             <span class="stat-value" id="referral-count">0</span>
@@ -369,14 +377,26 @@
                 </div>
 
                 <div class="profile-section">
-                    <h3 class="profile-section-title">📋 История заказов</h3>
+                    <h3 class="profile-section-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                            <polyline points="10 9 9 9 8 9"></polyline>
+                        </svg>
+                        История заказов
+                    </h3>
                     <div class="order-history" id="order-history">
-                        <div class="loading">Загрузка заказов...</div>
+                        <div class="loading">
+                            <div class="spinner"></div>
+                            <span>Загрузка заказов...</span>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <!-- ============ PAYMENT PAGE ============ -->
+            <!-- ============ PAYMENT SCREEN ============ -->
             <section class="screen" id="payment-screen">
                 <div class="payment-header">
                     <div class="payment-brand">
@@ -390,24 +410,86 @@
                 </div>
 
                 <div class="payment-content">
-                    <!-- Order summary card -->
-                    <div class="payment-order-card">
-                        <div class="payment-order-header">
-                            <span class="payment-order-label">Заказ</span>
-                            <span class="payment-order-id" id="payment-order-id">#—</span>
+                    <!-- STEP 1: Payment method selection -->
+                    <div id="payment-step-methods">
+                        <div class="payment-order-card">
+                            <div class="payment-order-header">
+                                <span class="payment-order-label">Выберите способ оплаты</span>
+                            </div>
+                            <div class="payment-order-details" id="payment-order-details">
+                                <!-- Rendered by app.js -->
+                            </div>
+                            <div class="payment-total-row">
+                                <span class="payment-total-label">К оплате</span>
+                                <span class="payment-total-amount" id="payment-total-amount">— ₴</span>
+                            </div>
                         </div>
-                        <div class="payment-order-details" id="payment-order-details">
+
+                        <div class="payment-methods-select" id="payment-methods-select">
                             <!-- Rendered by app.js -->
                         </div>
-                        <div class="payment-total-row">
-                            <span class="payment-total-label">К оплате</span>
-                            <span class="payment-total-amount" id="payment-total-amount">— ₴</span>
+
+                        <!-- Service buttons -->
+                        <div class="payment-service-buttons">
+                            <button class="btn btn-ghost btn-full" id="payment-promo-btn">
+                                🎟 Ввести промокод
+                            </button>
+                            <button class="btn btn-ghost btn-full" id="payment-back-btn">
+                                ⬅ Назад
+                            </button>
+                        </div>
+
+                        <!-- Promo code input (hidden by default) -->
+                        <div class="payment-promo-section hidden" id="payment-promo-section">
+                            <div class="input-with-btn">
+                                <input type="text" id="payment-promo-input" placeholder="Введите промокод" autocomplete="off">
+                                <button type="button" class="btn btn-secondary" id="payment-promo-apply">Применить</button>
+                            </div>
+                            <span class="field-success" id="payment-promo-success"></span>
+                            <span class="field-error" id="payment-promo-error"></span>
                         </div>
                     </div>
 
-                    <!-- Payment method selection -->
-                    <div class="payment-methods-select" id="payment-methods-select">
-                        <!-- Rendered by app.js -->
+                    <!-- STEP 2: Order verification -->
+                    <div id="payment-step-verify" class="hidden">
+                        <div class="verify-card">
+                            <div class="verify-header">
+                                <h2>🧾 Проверьте ваш заказ</h2>
+                            </div>
+                            <div class="verify-details">
+                                <div class="verify-row">
+                                    <span class="verify-label">Номер заказа</span>
+                                    <span class="verify-value" id="verify-order-id">#—</span>
+                                </div>
+                                <div class="verify-row">
+                                    <span class="verify-label">🆔 Ваш PUBG ID</span>
+                                    <span class="verify-value" id="verify-pubg-id">—</span>
+                                </div>
+                                <div class="verify-row">
+                                    <span class="verify-label">👤 Никнейм</span>
+                                    <span class="verify-value" id="verify-nickname">—</span>
+                                </div>
+                                <div class="verify-row">
+                                    <span class="verify-label">💎 Покупка</span>
+                                    <span class="verify-value" id="verify-purchase">—</span>
+                                </div>
+                                <div class="verify-row total">
+                                    <span class="verify-label">💰 Сумма к оплате</span>
+                                    <span class="verify-value" id="verify-total">— ₴</span>
+                                </div>
+                            </div>
+                            <div class="verify-actions">
+                                <button class="btn btn-primary btn-full btn-lg" id="verify-pay-btn">
+                                    💳 Оплатить <span id="verify-pay-amount">— ₴</span>
+                                </button>
+                                <button class="btn btn-secondary btn-full" id="verify-check-btn">
+                                    🔄 Проверить оплату
+                                </button>
+                                <button class="btn btn-ghost btn-full" id="verify-back-btn">
+                                    ⬅ В главное меню
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="payment-footer">
@@ -418,53 +500,32 @@
                             </svg>
                             <span>SSL-защита • Без сохранения карты • UAH</span>
                         </div>
-                        <button class="btn btn-secondary btn-full" id="payment-cancel-btn">Отменить и вернуться</button>
                     </div>
                 </div>
             </section>
         </main>
 
         <!-- Bottom navigation -->
-        <nav class="bottom-nav">
-            <button class="nav-btn active" data-tab="home">
+        <nav class="bottom-nav" id="bottom-nav">
+            <button class="nav-btn active" data-screen="catalog">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                    <polyline points="9 22 9 12 15 12 15 22"/>
-                </svg>
-                <span>Главная</span>
-            </button>
-            <button class="nav-btn" data-tab="games">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="18 20 12 12 6 20"/>
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
                 </svg>
                 <span>Каталог</span>
             </button>
-            <button class="nav-btn" data-tab="profile">
+            <button class="nav-btn" data-screen="profile">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <circle cx="12" cy="12" r="10"/>
-                    <path d="M8 14s1.66-5 4-5 5 1.66 5 4-1.66 5-4 5H6a2 2 0 0 1-2-2z"/>
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M8 14s1.66-5 4-5 5 1.66 5 4-1.66 5-4 5H6a2 2 0 0 1-2-2z"></path>
                 </svg>
                 <span>Профиль</span>
             </button>
         </nav>
-    </div>
 
-    <!-- Payment method modal -->
-    <div class="modal hidden" id="payment-modal">
-        <div class="modal-overlay"></div>
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>Выберите способ оплаты</h2>
-                <button class="modal-close" id="modal-close" aria-label="Закрыть">×</button>
-            </div>
-            <div class="payment-methods" id="payment-methods"></div>
-        </div>
-    </div>
+        <!-- Toast Container -->
+        <div class="toast-container" id="toast-container"></div>
 
-    <!-- Toast Container -->
-    <div class="toast-container" id="toast-container"></div>
-
-    <script src="/static/app.js"></script>
+        <script src="/static/app.js"></script>
 </body>
 </html>

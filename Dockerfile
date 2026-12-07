@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-ARG CACHE_BUST=3
+ARG CACHE_BUST=4
 
 WORKDIR /app
 
@@ -18,4 +18,4 @@ EXPOSE 8000
 
 ENV START_CMD="uvicorn backend.main:app --host 0.0.0.0 --port 8000"
 ENV RUN_SEED="true"
-CMD ["sh", "-c", "python scripts/migrate_add_user_id.py && python scripts/migrate.py && python scripts/migrate_items_json.py && python scripts/migrate_add_referrer.py && if [ \"$RUN_SEED\" = \"true\" ]; then python scripts/seed_db.py; fi && python scripts/update_products.py && exec $START_CMD"]
+CMD ["sh", "-c", "python scripts/migrate_add_user_id.py && python scripts/migrate.py && python scripts/migrate_items_json.py && python scripts/migrate_add_referrer.py && if [ \"$RUN_SEED\" = \"true\" ]; then python scripts/force_seed.py; fi && python scripts/update_products.py && exec $START_CMD"]
