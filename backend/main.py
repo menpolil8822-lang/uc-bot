@@ -146,8 +146,7 @@ async def get_promo_codes(db: AsyncSession = Depends(get_db)):
             "max_uses": p.max_uses,
             "used_count": p.used_count,
             "is_active": p.is_active,
-            "valid_from": p.valid_from.isoformat() if p.valid_from else None,
-            "valid_until": p.valid_until.isoformat() if p.valid_until else None,
+            "expires_at": p.expires_at.isoformat() if p.expires_at else None,
         }
         for p in promos
     ]
