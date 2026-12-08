@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     ADMIN_CHAT_ID: str = ""
     ADMIN_WEBHOOK_SECRET: str = "changeme-secret-header-value"
 
+    # Currency
+    USD_TO_UAH_RATE: float = 45.50
+
     # LiqPay
     LIQPAY_PUBLIC_KEY: str = ""
     LIQPAY_PRIVATE_KEY: str = ""

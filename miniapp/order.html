@@ -3,21 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0e141b">
+    <meta name="theme-color" content="#0a0f0d">
     <title>Заказ # — Vendetta UC 24/7</title>
     <link rel="stylesheet" href="/static/styles.css">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
     <div id="app">
-        <!-- Brand header -->
-        <div class="brand-header" style="padding: 16px;">
-            <h1 class="brand-title">Vendetta UC
-                <span class="brand-sub">24/7</span>
-            </h1>
-        </div>
+        <!-- ============ HEADER ============ -->
+        <header class="header" id="header">
+            <div class="header-left">
+                <div class="logo-slot" id="logo-slot">
+                    <img src="/static/assets/logo.svg" alt="Vendetta UC" class="logo-img" id="logo-img" onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';">
+                    <div class="logo-fallback" id="logo-fallback" style="display: none;">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                            <path d="M2 17l10 5 10-5"></path>
+                            <path d="M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="logo-text">
+                    Vendetta UC <span class="logo-sub">24/7</span>
+                </div>
+            </div>
+        </header>
 
-        <main class="main" style="padding: 0 16px 32px;">
+        <!-- ============ MAIN CONTENT ============ -->
+        <main class="main" id="main-content">
             <section class="screen active" id="status-screen">
                 <div class="screen-header">
                     <h1>Статус заказа</h1>
@@ -25,7 +38,24 @@
                 </div>
 
                 <div class="status-card" id="status-card">
-                    <div class="status-icon" id="status-icon">⏳</div>
+                    <div class="status-icon" id="status-icon">
+                        <svg class="icon-pending" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M12 6v6l4 2"/>
+                        </svg>
+                        <svg class="icon-paid" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M9 12l2 2 4-4"/>
+                        </svg>
+                        <svg class="icon-delivering" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M5 12h14M12 5v14M19 12l-3 3-3-3"/>
+                        </svg>
+                        <svg class="icon-delivered" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M9 12l2 2 4-4"/>
+                            <circle cx="12" cy="12" r="6" stroke-dasharray="4,4"/>
+                        </svg>
+                    </div>
                     <h2 class="status-title" id="status-title">Загрузка статуса...</h2>
                     <p class="status-description" id="status-description">Пожалуйста, подождите</p>
 
@@ -52,6 +82,30 @@
                         </div>
                     </div>
 
+                    <!-- Progress Tracker -->
+                    <div class="progress-tracker" id="progress-tracker">
+                        <div class="progress-step active" data-status="pending">
+                            <div class="step-circle">1</div>
+                            <span class="step-label">Создан</span>
+                            <span class="step-time" id="time-pending">—</span>
+                        </div>
+                        <div class="progress-step" data-status="paid">
+                            <div class="step-circle">2</div>
+                            <span class="step-label">Оплачен</span>
+                            <span class="step-time" id="time-paid">—</span>
+                        </div>
+                        <div class="progress-step" data-status="delivering">
+                            <div class="step-circle">3</div>
+                            <span class="step-label">Выдача</span>
+                            <span class="step-time" id="time-delivering">—</span>
+                        </div>
+                        <div class="progress-step" data-status="delivered">
+                            <div class="step-circle">4</div>
+                            <span class="step-label">Выдан</span>
+                            <span class="step-time" id="time-delivered">—</span>
+                        </div>
+                    </div>
+
                     <div class="status-actions" id="status-actions">
                         <button class="btn btn-primary btn-full" id="pay-btn" style="display: none;">
                             Оплатить сейчас
@@ -62,37 +116,6 @@
                         <button class="btn btn-secondary btn-full" id="open-app-btn">
                             Открыть магазин
                         </button>
-                    </div>
-
-                    <div class="status-timeline" id="status-timeline">
-                        <div class="timeline-item active" data-status="pending">
-                            <div class="timeline-dot"></div>
-                            <div class="timeline-content">
-                                <span class="timeline-label">Создан</span>
-                                <span class="timeline-time" id="time-pending">—</span>
-                            </div>
-                        </div>
-                        <div class="timeline-item" data-status="paid">
-                            <div class="timeline-dot"></div>
-                            <div class="timeline-content">
-                                <span class="timeline-label">Оплачен</span>
-                                <span class="timeline-time" id="time-paid">—</span>
-                            </div>
-                        </div>
-                        <div class="timeline-item" data-status="delivering">
-                            <div class="timeline-dot"></div>
-                            <div class="timeline-content">
-                                <span class="timeline-label">Выдача</span>
-                                <span class="timeline-time" id="time-delivering">—</span>
-                            </div>
-                        </div>
-                        <div class="timeline-item" data-status="delivered">
-                            <div class="timeline-dot"></div>
-                            <div class="timeline-content">
-                                <span class="timeline-label">Выдан</span>
-                                <span class="timeline-time" id="time-delivered">—</span>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </section>
@@ -213,21 +236,34 @@
 
             const config = statusConfig[status] || statusConfig.pending;
 
-            els.statusIcon.textContent = config.icon;
+            // Update status icon (SVG)
+            const icons = {
+                pending: 'icon-pending',
+                paid: 'icon-paid',
+                delivering: 'icon-delivering',
+                delivered: 'icon-delivered',
+                failed: 'icon-pending',
+                cancelled: 'icon-pending'
+            };
+            const iconClass = icons[status] || 'icon-pending';
+            els.statusIcon.querySelectorAll('svg').forEach(svg => {
+                svg.style.display = svg.classList.contains(iconClass) ? 'block' : 'none';
+            });
+
             els.statusTitle.textContent = config.title;
             els.statusDescription.textContent = config.desc;
             els.payBtn.style.display = config.showPayBtn ? 'flex' : 'none';
 
-            // Update timeline
+            // Update progress tracker
             const statuses = ['pending', 'paid', 'delivering', 'delivered'];
             const currentIndex = statuses.indexOf(status);
 
             statuses.forEach((s, i) => {
-                const item = document.querySelector(`.timeline-item[data-status="${s}"]`);
-                if (!item) return;
-                item.classList.remove('active', 'completed');
-                if (i < currentIndex) item.classList.add('completed');
-                else if (i === currentIndex) item.classList.add('active');
+                const step = document.querySelector(`.progress-step[data-status="${s}"]`);
+                if (!step) return;
+                step.classList.remove('active', 'completed');
+                if (i < currentIndex) step.classList.add('completed');
+                else if (i === currentIndex) step.classList.add('active');
             });
 
             // Update timestamp

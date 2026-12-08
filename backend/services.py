@@ -18,6 +18,11 @@ class OrderService:
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    async def sync_catalog(self) -> None:
+        """Sync product catalog with current configuration (upsert products)."""
+        from scripts.force_seed import seed_products
+        await seed_products()
+
     async def get_products(self, active_only: bool = True) -> List[Product]:
         """Get all products."""
         query = select(Product)
@@ -178,10 +183,13 @@ class OrderService:
             cost_amount = product.cost_uah if product.cost_uah else None
             profit_amount = total_amount - cost_amount if cost_amount else None
 
+            # For non-custom packages, quantity should be the product's uc_amount
+            order_quantity = quantity if product.is_custom else product.uc_amount
+
             order = Order(
                 product_id=product_id,
                 pubg_id=pubg_id,
-                quantity=quantity,
+                quantity=order_quantity,
                 tip=tip,
                 promo_code=promo_code if promo else None,
                 email=email,
@@ -319,6 +327,38 @@ class PaymentService:
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    async def get_available_providers(self) -> List[PaymentProvider]:
+        """Get list of available (configured) payment providers - Ukrainian methods + USDT only."""
+        from backend.config import settings
+
+        available = []
+
+        # LiqPay - Ukrainian card payments (Visa/Mastercard UAH)
+        if settings.LIQPAY_PUBLIC_KEY and settings.LIQPAY_PRIVATE_KEY:
+            available.append(PaymentProvider.LIQPAY)
+
+        # Monobank - Ukrainian bank payments
+        if settings.MONOBANK_API_TOKEN:
+            available.append(PaymentProvider.MONOBANK)
+
+        # NOWPayments - Crypto (USDT)
+        if settings.NOWPAYMENTS_API_KEY and settings.NOWPAYMENTS_IPN_SECRET:
+            available.append(PaymentProvider.NOWPAYMENTS)
+
+        # CryptoCloud - Crypto (USDT)
+        if settings.CRYPTOCLOUD_API_KEY and settings.CRYPTOCLOUD_SHOP_ID:
+            available.append(PaymentProvider.CRYPTOCLOUD)
+
+        # WayForPay - Only if explicitly configured (not Ukrainian-focused)
+        if settings.WAYFORPAY_MERCHANT_ACCOUNT and settings.WAYFORPAY_MERCHANT_SECRET:
+            available.append(PaymentProvider.WAYFORPAY)
+
+        # Fondy - Only if explicitly configured
+        if settings.FONDY_MERCHANT_ID and settings.FONDY_SECRET_KEY:
+            available.append(PaymentProvider.FONDY)
+
+        return available
+
     async def create_payment(
         self,
         order_id: int,
@@ -333,6 +373,11 @@ class PaymentService:
         order = order.scalar_one_or_none()
         if not order:
             raise ValueError("Order not found")
+
+        # Validate provider is available
+        available = await self.get_available_providers()
+        if provider not in available:
+            raise ValueError(f"Payment provider {provider.value} is not available")
 
         provider_instance = get_provider(provider)
 
@@ -391,7 +436,6 @@ class PaymentService:
             )
             # Notify admin about paid order with profit info
             from bot.main import notify_admin_new_order
-            from bot.config import bot_settings
             updated_order = await OrderService(self.session).get_order(verification.order_id)
             if updated_order:
                 profit = updated_order.profit_amount or 0
@@ -399,8 +443,8 @@ class PaymentService:
                     order_id=updated_order.id,
                     pubg_id=updated_order.pubg_id,
                     uc_amount=updated_order.quantity,
-                    amount=updated_order.total_amount,
-                    profit=profit
+                    client_uah=updated_order.total_amount,
+                    profit_uah=profit
                 )
         elif verification.status == "failed":
             await OrderService(self.session).mark_failed(

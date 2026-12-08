@@ -23,7 +23,15 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    logger.info("Database initialized")
+
+    # Auto-sync product catalog on startup
+    from backend.services import OrderService
+    from backend.database import async_session_maker
+    async with async_session_maker() as session:
+        service = OrderService(session)
+        await service.sync_catalog()
+
+    logger.info("Database initialized and catalog synced")
     yield
     logger.info("Shutting down")
 
@@ -130,6 +138,31 @@ async def get_catalog(db: AsyncSession = Depends(get_db)):
     service = OrderService(db)
     products = await service.get_products(active_only=True)
     return products
+
+
+# Available payment methods
+@app.get("/api/payment-methods/available")
+async def get_available_payment_methods(db: AsyncSession = Depends(get_db)):
+    """Get list of configured payment providers (Ukrainian + USDT only)."""
+    service = PaymentService(db)
+    providers = await service.get_available_providers()
+
+    # Map provider enum to display info
+    provider_info = {
+        "liqpay": {"id": "liqpay", "name": "Карта Украины (Visa / Mastercard)", "icon": "💳", "recommended": True},
+        "monobank": {"id": "monobank", "name": "Монобанк / Приват24", "icon": "🏦", "recommended": False},
+        "nowpayments": {"id": "nowpayments", "name": "Криптовалюта (USDT)", "icon": "💎", "recommended": False},
+        "cryptocloud": {"id": "cryptocloud", "name": "USDT — CryptoCloud", "icon": "💎", "recommended": False},
+        "wayforpay": {"id": "wayforpay", "name": "WayForPay", "icon": "💳", "recommended": False},
+        "fondy": {"id": "fondy", "name": "Fondy", "icon": "💳", "recommended": False},
+    }
+
+    result = []
+    for provider in providers:
+        info = provider_info.get(provider.value, {"id": provider.value, "name": provider.value.upper(), "icon": "💳", "recommended": False})
+        result.append(info)
+
+    return {"providers": result}
 
 
 # Promo codes

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Force seed script - adds missing products and promo codes without skipping if some exist.
+Uses USD_TO_UAH_RATE for Midasbuy cost calculation.
 """
 import asyncio
 import sys
@@ -11,11 +12,61 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from backend.database import init_db, async_session_maker
 from backend.models import Product, PromoCode
+from backend.config import settings
 from sqlalchemy import select
 
 
+# Midasbuy USD base prices (official pricing)
+MIDASBUY_USD_PRICES = {
+    325: 4.99,
+    660: 9.99,
+    1800: 24.99,
+    3850: 49.99,
+    8100: 99.99,
+    16200: 199.98,
+    24300: 299.97,
+    32400: 399.96,
+    40500: 499.95,
+    81000: 999.90,
+}
+
+# Exact client UAH prices
+CLIENT_UAH_PRICES = {
+    325: 230.00,
+    660: 460.00,
+    1800: 1150.00,
+    3850: 2300.00,
+    8100: 4600.00,
+    16200: 9200.00,
+    24300: 13800.00,
+    32400: 18400.00,
+    40500: 23000.00,
+    81000: 46000.00,
+}
+
+# Package descriptions with bonus info
+PACKAGE_DESCRIPTIONS = {
+    325: "300 + 25 UC бонус",
+    660: "600 + 60 UC бонус",
+    1800: "1500 + 300 UC бонус",
+    3850: "3000 + 850 UC бонус",
+    8100: "6000 + 2100 UC бонус",
+    16200: "12000 + 4200 UC бонус",
+    24300: "18000 + 6300 UC бонус",
+    32400: "24000 + 8400 UC бонус",
+    40500: "30000 + 10500 UC бонус",
+    81000: "60000 + 21000 UC бонус",
+}
+
+
+def calculate_midasbuy_cost(uc_amount: int) -> float:
+    """Calculate Midasbuy cost in UAH based on USD price and rate."""
+    usd_price = MIDASBUY_USD_PRICES.get(uc_amount, 0)
+    return round(usd_price * settings.USD_TO_UAH_RATE, 2)
+
+
 async def seed_products():
-    """Seed demo UC packages with Midasbuy cost and profit."""
+    """Seed UC packages with exact UAH prices and Midasbuy costs."""
     async with async_session_maker() as session:
         # Check existing products
         result = await session.execute(select(Product))
@@ -24,116 +75,87 @@ async def seed_products():
 
         print(f"Existing products: {len(existing)} (UC amounts: {sorted(existing_uc)})")
 
-        # ACTUAL PRICES from client - UAH pricing with Midasbuy cost/profit
-        products = [
-            Product(
-                uc_amount=60,
-                name="60 UC",
-                description="Мини пакет — для небольших покупок",
-                price_uah=49.00,
-                cost_uah=35.00,
-                profit_uah=14.00,
-                midasbuy_product_id="PUBG_60UC",
-                midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_60UC",
+        rate = settings.USD_TO_UAH_RATE
+        print(f"Using USD_TO_UAH_RATE = {rate}")
+
+        # Build product list with exact prices
+        products = []
+        sort_order = 1
+
+        for uc_amount in [325, 660, 1800, 3850, 8100, 16200, 24300, 32400, 40500, 81000]:
+            price_uah = CLIENT_UAH_PRICES[uc_amount]
+            cost_uah = calculate_midasbuy_cost(uc_amount)
+            profit_uah = round(price_uah - cost_uah, 2)
+            description = PACKAGE_DESCRIPTIONS[uc_amount]
+            midasbuy_id = f"PUBG_{uc_amount}UC"
+
+            product = Product(
+                uc_amount=uc_amount,
+                name=f"{uc_amount} UC",
+                description=description,
+                price_uah=price_uah,
+                cost_uah=cost_uah,
+                profit_uah=profit_uah,
+                midasbuy_product_id=midasbuy_id,
+                midasbuy_url=f"https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId={midasbuy_id}",
                 is_custom=False,
                 is_active=True,
-                sort_order=1
-            ),
-            Product(
-                uc_amount=325,
-                name="325 UC",
-                description="300 + 25 UC бонус",
-                price_uah=230.00,
-                cost_uah=170.00,
-                profit_uah=60.00,
-                midasbuy_product_id="PUBG_325UC",
-                midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_325UC",
-                is_custom=False,
-                is_active=True,
-                sort_order=2
-            ),
-            Product(
-                uc_amount=660,
-                name="660 UC",
-                description="600 + 60 UC бонус",
-                price_uah=460.00,
-                cost_uah=340.00,
-                profit_uah=120.00,
-                midasbuy_product_id="PUBG_660UC",
-                midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_660UC",
-                is_custom=False,
-                is_active=True,
-                sort_order=3
-            ),
-            Product(
-                uc_amount=1800,
-                name="1800 UC",
-                description="1500 + 300 UC бонус",
-                price_uah=1150.00,
-                cost_uah=850.00,
-                profit_uah=300.00,
-                midasbuy_product_id="PUBG_1800UC",
-                midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_1800UC",
-                is_custom=False,
-                is_active=True,
-                sort_order=4
-            ),
-            Product(
-                uc_amount=3850,
-                name="3850 UC",
-                description="3000 + 850 UC бонус",
-                price_uah=2300.00,
-                cost_uah=1700.00,
-                profit_uah=600.00,
-                midasbuy_product_id="PUBG_3850UC",
-                midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_3850UC",
-                is_custom=False,
-                is_active=True,
-                sort_order=5
-            ),
-            Product(
-                uc_amount=8100,
-                name="8100 UC",
-                description="6000 + 2100 UC бонус",
-                price_uah=4600.00,
-                cost_uah=3400.00,
-                profit_uah=1200.00,
-                midasbuy_product_id="PUBG_8100UC",
-                midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_8100UC",
-                is_custom=False,
-                is_active=True,
-                sort_order=6
-            ),
-            Product(
-                uc_amount=1000,
-                name="Своё количество",
-                description="Введите нужное количество UC (от 60 до 10000)",
-                price_uah=500.00,
-                cost_uah=375.00,
-                profit_uah=125.00,
-                midasbuy_product_id="PUBG_CUSTOM",
-                midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_CUSTOM",
-                is_custom=True,
-                min_uc=60,
-                max_uc=10000,
-                is_active=True,
-                sort_order=7
-            ),
-        ]
+                sort_order=sort_order
+            )
+            products.append(product)
+            sort_order += 1
+
+        # Custom package
+        custom_base_uc = 8100  # Base for proportional pricing
+        custom_price_uah = CLIENT_UAH_PRICES[custom_base_uc]
+        custom_cost_uah = calculate_midasbuy_cost(custom_base_uc)
+        custom_profit_uah = round(custom_price_uah - custom_cost_uah, 2)
+
+        products.append(Product(
+            uc_amount=custom_base_uc,
+            name="Своё количество",
+            description=f"Введите нужное количество UC (от 325 до 81000)",
+            price_uah=custom_price_uah,
+            cost_uah=custom_cost_uah,
+            profit_uah=custom_profit_uah,
+            midasbuy_product_id="PUBG_CUSTOM",
+            midasbuy_url="https://www.midasbuy.com/midasbuy/goods/goodsDetail?goodsId=PUBG_CUSTOM",
+            is_custom=True,
+            min_uc=325,
+            max_uc=81000,
+            is_active=True,
+            sort_order=sort_order
+        ))
 
         added = 0
+        updated = 0
         for product in products:
             if product.uc_amount not in existing_uc:
                 session.add(product)
                 added += 1
-                print(f"  Adding: {product.name} ({product.uc_amount} UC)")
+                print(f"  Adding: {product.name} ({product.uc_amount} UC) — {product.price_uah} UAH (cost: {product.cost_uah} UAH, profit: {product.profit_uah} UAH)")
+            else:
+                # Update existing product prices
+                existing_product = next(p for p in existing if p.uc_amount == product.uc_amount)
+                existing_product.price_uah = product.price_uah
+                existing_product.cost_uah = product.cost_uah
+                existing_product.profit_uah = product.profit_uah
+                existing_product.description = product.description
+                existing_product.midasbuy_product_id = product.midasbuy_product_id
+                existing_product.midasbuy_url = product.midasbuy_url
+                existing_product.is_custom = product.is_custom
+                existing_product.min_uc = product.min_uc
+                existing_product.max_uc = product.max_uc
+                existing_product.is_active = product.is_active
+                existing_product.sort_order = product.sort_order
+                updated += 1
+                print(f"  Updating: {product.name} ({product.uc_amount} UC) — {product.price_uah} UAH (cost: {product.cost_uah} UAH, profit: {product.profit_uah} UAH)")
 
-        if added:
+        if added or updated:
             await session.commit()
-            print(f"[OK] Added {added} new products with Midasbuy cost/profit")
+            print(f"[OK] Added {added}, updated {updated} products with Midasbuy cost/profit")
         else:
             print("[OK] All products already exist")
-        print("[WARNING] Prices are PLACEHOLDERS! Replace with real prices from client.")
 
 
 async def seed_promo_codes():

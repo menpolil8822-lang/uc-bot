@@ -7,6 +7,7 @@ class BotSettings(BaseSettings):
     MINI_APP_URL: str = ""
     ADMIN_CHAT_ID: str = ""
     ADMIN_WEBHOOK_SECRET: str = "changeme-secret-header-value"
+    USD_TO_UAH_RATE: float = 45.50
 
     class Config:
         env_file = ".env"
