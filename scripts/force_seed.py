@@ -65,8 +65,16 @@ def calculate_midasbuy_cost(uc_amount: int) -> float:
     return round(usd_price * settings.USD_TO_UAH_RATE, 2)
 
 
+# Canonical active catalog: these UC amounts stay active, everything else is deactivated
+ACTIVE_UC_AMOUNTS = [325, 660, 1800, 3850, 8100, 16200, 24300, 32400, 40500, 81000]
+
+
 async def seed_products():
-    """Seed UC packages with exact UAH prices and Midasbuy costs."""
+    """Seed UC packages with exact UAH prices and Midasbuy costs.
+
+    Also deactivates any stale products not in the canonical list
+    (e.g. legacy 60 UC package or old custom package duplicates).
+    """
     async with async_session_maker() as session:
         # Check existing products
         result = await session.execute(select(Product))
@@ -74,6 +82,12 @@ async def seed_products():
         existing_uc = {p.uc_amount for p in existing}
 
         print(f"Existing products: {len(existing)} (UC amounts: {sorted(existing_uc)})")
+
+        # Deactivate stale products that are not part of the canonical catalog
+        for p in existing:
+            if p.uc_amount not in ACTIVE_UC_AMOUNTS and p.is_active:
+                p.is_active = False
+                print(f"  Deactivating stale: {p.name} (ID={p.id}, uc_amount={p.uc_amount})")
 
         rate = settings.USD_TO_UAH_RATE
         print(f"Using USD_TO_UAH_RATE = {rate}")
