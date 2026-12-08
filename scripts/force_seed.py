@@ -144,20 +144,26 @@ async def seed_products():
         added = 0
         updated = 0
         for product in products:
-            if product.uc_amount not in existing_uc:
+            # Match on (uc_amount, is_custom): a fixed 8100 UC package and the
+            # custom entry (based on 8100 UC) are different products.
+            existing_product = next(
+                (p for p in existing
+                 if p.uc_amount == product.uc_amount and p.is_custom == product.is_custom),
+                None
+            )
+            if existing_product is None:
                 session.add(product)
                 added += 1
                 print(f"  Adding: {product.name} ({product.uc_amount} UC) — {product.price_uah} UAH (cost: {product.cost_uah} UAH, profit: {product.profit_uah} UAH)")
             else:
                 # Update existing product prices
-                existing_product = next(p for p in existing if p.uc_amount == product.uc_amount)
                 existing_product.price_uah = product.price_uah
                 existing_product.cost_uah = product.cost_uah
                 existing_product.profit_uah = product.profit_uah
                 existing_product.description = product.description
+                existing_product.name = product.name
                 existing_product.midasbuy_product_id = product.midasbuy_product_id
                 existing_product.midasbuy_url = product.midasbuy_url
-                existing_product.is_custom = product.is_custom
                 existing_product.min_uc = product.min_uc
                 existing_product.max_uc = product.max_uc
                 existing_product.is_active = product.is_active
