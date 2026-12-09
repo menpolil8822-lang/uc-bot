@@ -63,46 +63,26 @@ def get_web_app_keyboard() -> InlineKeyboardMarkup:
         ])
 
     return InlineKeyboardMarkup(inline_keyboard=[
-        # Row 1: Розыгрыш (красный/розовый)
+        # Row 1: Открыть магазин UC (WebApp)
         [InlineKeyboardButton(
-            text="🎁 Розыгрыш 300 Royal Pass ↗",
-            url="https://t.me/vendetta_shop_manager"
-        )],
-        # Row 2: PUBG MOBILE (фиолетовый, Mini App)
-        [InlineKeyboardButton(
-            text="📦 PUBG MOBILE",
+            text="🛒 Открыть магазин UC 📦",
             web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
         )],
-        # Row 3: TG Stars/Premium | Steam 2.5% (фиолетовый)
+        # Row 2: Заказать через бота
+        [InlineKeyboardButton(
+            text="⚡ Заказать через бота ⚡",
+            callback_data="buy_via_bot"
+        )],
+        # Row 3: Мои заказы | Поддержка
         [
-            InlineKeyboardButton(text="⭐ TG Stars/Premium ◻", callback_data="telegram_goods"),
-            InlineKeyboardButton(text="🎮 Steam 2.5% ◻", callback_data="steam_goods")
+            InlineKeyboardButton(text="📋 Мои заказы 📜", callback_data="my_orders"),
+            InlineKeyboardButton(text="💬 Поддержка 👤", url="https://t.me/vendetta_shop_manager")
         ],
-        # Row 4: Другие игры (зеленый)
-        [InlineKeyboardButton(
-            text="🎮 Другие игры (Roblox, FreeFire и тд)",
-            callback_data="all_games"
-        )],
-        # Row 5: Отзывы (зеленый)
-        [InlineKeyboardButton(
-            text="💬 Отзывы ↗",
-            url="https://t.me/vendetta_shop_manager"
-        )],
-        # Row 6: Наш Сайт (зеленый)
-        [InlineKeyboardButton(
-            text="🌐 Наш Сайт! (Работает без VPN) ↗",
-            web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
-        )],
-        # Row 7: Помощь | Бонусы за друга (красный)
+        # Row 4: Реферальная программа | Помощь
         [
-            InlineKeyboardButton(text="🐱 Помощь", url="https://t.me/vendetta_shop_manager"),
-            InlineKeyboardButton(text="🐶 Бонусы за друга ◻", callback_data="referral_stats")
+            InlineKeyboardButton(text="👥 Реферальная программа 💎", callback_data="referral_stats"),
+            InlineKeyboardButton(text="❓ Помощь ❓", callback_data="show_help")
         ],
-        # Row 8: Наш запасной UC BOT (красный)
-        [InlineKeyboardButton(
-            text="💸 Наш запасной UC BOT ↗",
-            url="https://t.me/vendetta_shop_manager"
-        )],
     ])
 
 
@@ -160,30 +140,19 @@ async def cmd_start(message: Message):
     name = message.from_user.first_name or "друг"
 
     welcome_text = (
-        f"<b>Добро пожаловать, {name}, с чем пожаловал на этот раз? 😊</b>\n"
-        "<b>Я работаю 24/7, не торопись 🤖</b>"
+        f"<b>Добро пожаловать в Vendetta UC 24/7, {name}! 😊</b>\n\n"
+        "<b>Самый быстрый и надежный магазин UC для PUBG Mobile.</b>\n"
+        "<b>Работаю 24/7, без выходных 🤖</b>"
     )
 
     keyboard = get_web_app_keyboard()
 
-    # Send photo banner with caption if banner file exists or URL provided
-    # Using the exact image requested by the user
-    banner_url = "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1000&auto=format&fit=crop"
-
+    # Send photo banner with caption - use the banner from assets served by web service
     try:
-        await message.answer_photo(
-            photo="AgACAgIAAxkBAAI...", # Will fallback to text if file_id invalid, so let's use send_photo with URL or local file if available
-        )
-    except Exception:
-        pass
-
-    # Actually, aiogram can send photo via URL or file path
-    try:
-        # Send photo banner
         from aiogram.types import URLInputFile
-        # Using a reliable gaming anime banner or direct image representation
+        banner_url = f"{bot_settings.MINI_APP_URL.replace('/app', '')}/static/assets/banner.webp"
         await message.answer_photo(
-            photo="https://raw.githubusercontent.com/menpolil8822-lang/uc-bot/master/miniapp/assets/banner_anime.jpg",
+            photo=URLInputFile(banner_url),
             caption=welcome_text,
             reply_markup=keyboard
         )
@@ -345,19 +314,11 @@ async def callback_my_orders(callback: CallbackQuery):
 async def callback_back_to_menu(callback: CallbackQuery, state: FSMContext):
     """Return to main menu."""
     await state.clear()
+    name = callback.from_user.first_name or "друг"
     welcome_text = (
-        "🎮 <b>VENDETTA UC SHOP • 24/7</b>\n\n"
-        "🔥 <b>Личный магазин UC</b> — fastest way to buy PUBG Mobile UC.\n"
-        "⚡ Выдача вручную через Midasbuy — за 5–30 минут.\n"
-        "🇺🇦 Полная поддержка украинских карт и криптовалют.\n\n"
-        "━━━━━━━━━━━━━━━━━━━━━━\n"
-        "<b>Что умеет этот бот:</b>\n"
-        "• 🛒 Магазин UC через Mini App\n"
-        "• 📲 Заказ прямо в боте\n"
-        "• 📋 История заказов и статусы\n"
-        "• 👥 Реферальная программа (50 UC за друга)\n"
-        "• 💬 Поддержка 24/7\n\n"
-        "📩 <b>Поддержка:</b> @vendetta_shop_manager"
+        f"<b>Добро пожаловать в Vendetta UC 24/7, {name}! 😊</b>\n\n"
+        "<b>Самый быстрый и надежный магазин UC для PUBG Mobile.</b>\n"
+        "<b>Работаю 24/7, без выходных 🤖</b>"
     )
     await callback.message.edit_text(welcome_text, reply_markup=get_web_app_keyboard())
 
