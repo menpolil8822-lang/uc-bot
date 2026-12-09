@@ -1,5 +1,7 @@
 import asyncio
 import logging
+from pathlib import Path
+
 import httpx
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
@@ -27,6 +29,10 @@ dp = Dispatcher(storage=storage)
 
 # HTTP client for API calls
 http_client = httpx.AsyncClient(timeout=10.0)
+
+# Welcome banner (photo shown on /start). Saved locally to avoid Telegram
+# failing to fetch WebP images from external URLs.
+BANNER_PATH = Path("miniapp/assets/banner.webp")
 
 
 # ============ FSM States ============
@@ -104,7 +110,7 @@ def get_cancel_keyboard() -> InlineKeyboardMarkup:
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    """Handle /start command with referral support and photo banner."""
+    """Handle /start command with referral support (text-only welcome)."""
     # Extract referrer from deep link parameter
     referrer_id = None
     if message.text and len(message.text.split()) > 1:
@@ -147,14 +153,16 @@ async def cmd_start(message: Message):
 
     keyboard = get_web_app_keyboard()
 
-    # Send welcome message with keyboard (text only, like in photo)
+    # Send photo banner with welcome text (fallback to text-only)
     try:
-        await message.answer(
-            welcome_text,
+        await message.answer_photo(
+            FSInputFile(BANNER_PATH),
+            caption=welcome_text,
             reply_markup=keyboard
         )
     except Exception as e:
-        logger.warning(f"Could not send welcome message: {e}")
+        logger.warning(f"Could not send photo banner, falling back to text: {e}")
+        await message.answer(welcome_text, reply_markup=keyboard)
 
 
 @dp.message(Command("help"))
