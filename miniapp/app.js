@@ -1,6 +1,6 @@
 /* ===================================
    Vendetta UC — Mini App logic
-   Dark gamer theme, neon emerald accents, smooth animations
+   Matches reference #62: two category tabs, custom quantity, 2-col card grid
    =================================== */
 
 let API_BASE = '';
@@ -9,7 +9,7 @@ const tg = window.Telegram.WebApp;
 const state = {
     products: [],
     search: '',
-    tab: 'all',
+    tab: 'regular',
     cart: [],
     checkoutStep: 1,
     promoCode: null,
@@ -46,27 +46,19 @@ function cacheElements() {
     els.catalogScreen = document.getElementById('catalog-screen');
     els.statusScreen = document.getElementById('status-screen');
     els.profileScreen = document.getElementById('profile-screen');
-    els.paymentScreen = document.getElementById('payment-screen');
 
     // Catalog elements
-    els.packagesGridAll = document.getElementById('packages-grid-all');
-    els.packagesGridPopular = document.getElementById('packages-grid-popular');
-    els.searchInput = document.getElementById('search-input');
-    els.tabs = document.querySelectorAll('.tab');
-    els.pwaInstallBtn = document.getElementById('pwa-install-btn');
-    els.pwaInstallBtnProfile = document.getElementById('pwa-install-btn-profile');
-
-    // Custom UC elements
-    els.customUcSlider = document.getElementById('custom-uc-slider');
+    els.packagesGrid = document.getElementById('packages-grid');
+    els.catTabs = document.querySelectorAll('.cat-tab');
     els.customUcInput = document.getElementById('custom-uc-input');
-    els.customPricePreview = document.getElementById('custom-price-preview');
-    els.customQty = document.getElementById('custom-qty');
     els.customAddBtn = document.getElementById('custom-add-btn');
+    els.customPricePreview = document.getElementById('custom-price-preview');
+    els.profileBtn = document.getElementById('profile-btn');
+    els.backToCatalogBtn = document.getElementById('back-to-catalog');
 
     // Checkout Drawer
     els.checkoutDrawer = document.getElementById('checkout-drawer');
     els.checkoutBackdrop = document.getElementById('checkout-backdrop');
-    els.checkoutHandle = document.getElementById('checkout-handle');
     els.checkoutClose = document.getElementById('checkout-close');
     els.checkoutStepsIndicator = document.getElementById('checkout-steps-indicator');
     els.step1 = document.getElementById('step-1');
@@ -92,7 +84,6 @@ function cacheElements() {
     els.checkoutEmail = document.getElementById('checkout-email');
     els.checkoutPaymentMethods = document.getElementById('checkout-payment-methods');
     els.summaryItemsCount = document.getElementById('summary-items-count');
-    els.summaryPubgLabel = document.getElementById('summary-pubg-label');
     els.summaryPubgValue = document.getElementById('summary-pubg-value');
     els.summaryBase = document.getElementById('summary-base');
     els.summaryTipPercent = document.getElementById('summary-tip-percent');
@@ -125,81 +116,39 @@ function cacheElements() {
     els.referralCount = document.getElementById('referral-count');
     els.referralEarnings = document.getElementById('referral-earnings');
     els.orderHistory = document.getElementById('order-history');
-
-    // Bottom nav
-    els.navButtons = document.querySelectorAll('.nav-btn');
-
-    // Profile button in header
-    els.profileBtn = document.getElementById('profile-btn');
+    els.pwaInstallBtnProfile = document.getElementById('pwa-install-btn-profile');
 }
 
 function setupEventListeners() {
-    // Search
-    if (els.searchInput) {
-        let debounceTimer;
-        els.searchInput.addEventListener('input', (e) => {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-                state.search = e.target.value.trim().toLowerCase();
-                renderPackages();
-            }, 300);
-        });
-    }
-
-    // Tabs
-    els.tabs.forEach(tab => {
+    // Category tabs
+    els.catTabs.forEach(tab => {
         tab.addEventListener('click', () => {
             state.tab = tab.dataset.tab;
-            els.tabs.forEach(t => t.classList.toggle('active', t === tab));
+            els.catTabs.forEach(t => t.classList.toggle('active', t === tab));
             renderPackages();
         });
     });
 
-    // Custom UC slider & input sync
-    if (els.customUcSlider && els.customUcInput) {
-        els.customUcSlider.addEventListener('input', (e) => {
-            state.customUcAmount = parseInt(e.target.value, 10);
-            els.customUcInput.value = state.customUcAmount;
-            updateCustomPricePreview();
-        });
+    // Custom UC input & add button
+    if (els.customUcInput) {
         els.customUcInput.addEventListener('input', (e) => {
             const value = parseInt(e.target.value, 10);
             if (!isNaN(value) && value >= 325 && value <= 81000) {
                 state.customUcAmount = value;
-                els.customUcSlider.value = value;
                 updateCustomPricePreview();
             }
         });
     }
-
-    // Custom UC qty stepper
-    document.addEventListener('click', (e) => {
-        const btn = e.target.closest('.stepper-btn[data-target="custom"]');
-        if (btn) {
-            const action = btn.classList.contains('stepper-increase') ? 'increase' : 'decrease';
-            const currentQty = parseInt(els.customQty?.textContent || '1', 10);
-            const newQty = action === 'increase' ? currentQty + 1 : Math.max(1, currentQty - 1);
-            if (els.customQty) els.customQty.textContent = newQty;
-            state.customQty = newQty;
-        }
-    });
-
-    // Custom add to cart
     if (els.customAddBtn) {
         els.customAddBtn.addEventListener('click', addCustomToCart);
     }
 
     // Package cards - event delegation
-    [els.packagesGridAll, els.packagesGridPopular].forEach(grid => {
-        if (grid) {
-            grid.addEventListener('click', (e) => handlePackageCardClick(e));
-        }
-    });
+    if (els.packagesGrid) {
+        els.packagesGrid.addEventListener('click', (e) => handlePackageGridClick(e));
+    }
 
     // Checkout drawer
-    if (els.checkoutHandle) {
-        els.checkoutHandle.addEventListener('click', toggleCheckoutDrawer);
-    }
     if (els.checkoutClose) {
         els.checkoutClose.addEventListener('click', closeCheckoutDrawer);
     }
@@ -247,19 +196,9 @@ function setupEventListeners() {
     if (els.profileBtn) {
         els.profileBtn.addEventListener('click', () => showProfileScreen());
     }
-
-    // Bottom nav
-    els.navButtons.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const screen = btn.dataset.screen;
-            if (screen === 'catalog') {
-                showScreen('catalog-screen');
-            } else if (screen === 'profile') {
-                showProfileScreen();
-            }
-            els.navButtons.forEach(b => b.classList.toggle('active', b === btn));
-        });
-    });
+    if (els.backToCatalogBtn) {
+        els.backToCatalogBtn.addEventListener('click', () => showScreen('catalog-screen'));
+    }
 
     // Status screen
     if (els.payBtn) {
@@ -277,9 +216,9 @@ function setupEventListeners() {
     }
 
     // PWA Install
-    [els.pwaInstallBtn, els.pwaInstallBtnProfile].forEach(btn => {
-        if (btn) btn.addEventListener('click', promptPwaInstall);
-    });
+    if (els.pwaInstallBtnProfile) {
+        els.pwaInstallBtnProfile.addEventListener('click', promptPwaInstall);
+    }
 
     // Back button handling
     try {
@@ -291,9 +230,7 @@ function setupEventListeners() {
                 } else {
                     tg.close();
                 }
-            } else if (active?.id === 'status-screen' || active?.id === 'payment-screen') {
-                showScreen('catalog-screen');
-            } else if (active?.id === 'profile-screen') {
+            } else if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
                 showScreen('catalog-screen');
             }
         });
@@ -302,7 +239,7 @@ function setupEventListeners() {
     try {
         new MutationObserver(() => {
             const active = document.querySelector('.screen.active');
-            if (active?.id === 'status-screen' || active?.id === 'payment-screen' || active?.id === 'profile-screen' || !els.checkoutDrawer.classList.contains('hidden')) {
+            if (active?.id === 'status-screen' || active?.id === 'profile-screen' || !els.checkoutDrawer.classList.contains('hidden')) {
                 tg.BackButton.show();
             } else {
                 tg.BackButton.hide();
@@ -314,8 +251,8 @@ function setupEventListeners() {
 function initTelegramWebApp() {
     try {
         tg.expand();
-        tg.setHeaderColor('#0a0f0d');
-        tg.setBackgroundColor('#0a0f0d');
+        tg.setHeaderColor('#070b09');
+        tg.setBackgroundColor('#070b09');
     } catch (e) { /* not in Telegram */ }
     if (tg.initData) window.tgInitData = tg.initData;
 
@@ -374,7 +311,7 @@ async function loadUserStats() {
         const orders = await response.json();
         state.userStats.orders = orders.filter(o => o.status === 'delivered').length;
         state.userStats.uc_sold = orders.reduce((sum, o) => sum + (o.quantity || 0), 0);
-        state.userStats.referrals = orders.filter(o => o.status === 'delivered').length; // TODO: fix from referral endpoint
+        state.userStats.referrals = orders.filter(o => o.status === 'delivered').length;
         state.userStats.referral_uc = orders.reduce((sum, o) => sum + (o.profit_amount || 0), 0);
     } catch (e) {
         console.warn('Failed to load user stats:', e);
@@ -396,14 +333,14 @@ async function loadCatalog() {
 }
 
 function renderPackages() {
-    [els.packagesGridAll, els.packagesGridPopular].forEach(grid => {
-        if (grid) grid.innerHTML = '';
-    });
+    if (!els.packagesGrid) return;
+    els.packagesGrid.innerHTML = '';
 
     let products = state.products.filter(p => !p.is_custom);
 
-    if (state.tab === 'popular') {
-        products = products.filter(p => p.uc_amount >= 1800);
+    if (state.tab === 'promo') {
+        // For demo: treat >= 3850 as promo, or use is_promo flag
+        products = products.filter(p => p.uc_amount >= 3850);
     }
 
     if (state.search) {
@@ -412,11 +349,8 @@ function renderPackages() {
         );
     }
 
-    const targetGrid = state.tab === 'popular' ? els.packagesGridPopular : els.packagesGridAll;
-    if (!targetGrid) return;
-
     if (!products.length) {
-        targetGrid.innerHTML = `
+        els.packagesGrid.innerHTML = `
             <div class="empty-state" style="grid-column: 1 / -1; text-align: center; padding: var(--space-10); color: var(--text-muted);">
                 <div style="font-size: 3rem; margin-bottom: var(--space-3);">🔍</div>
                 Ничего не найдено
@@ -424,52 +358,59 @@ function renderPackages() {
         return;
     }
 
-    products.forEach(product => targetGrid.appendChild(createPackageCard(product)));
+    products.forEach(product => els.packagesGrid.appendChild(createPackageCard(product)));
 }
 
 function createPackageCard(product) {
     const card = document.createElement('div');
     card.className = 'package-card';
+    if (product.uc_amount >= 3850) card.classList.add('promo');
     card.dataset.productId = product.id;
 
     const isPopular = product.uc_amount >= 1800;
-    if (isPopular) card.classList.add('popular');
 
     const bonusUc = getBonusUc(product.uc_amount);
     const hasBonus = bonusUc > 0;
 
+    // Golden UC coin SVG (bullion stack)
+    const coinSvg = `
+        <svg class="uc-coin-svg" viewBox="0 0 120 120" fill="none">
+            <!-- Outer glow -->
+            <circle cx="60" cy="60" r="54" stroke="#F59E0B" stroke-width="1.5" opacity="0.3"/>
+            <!-- Main coin body -->
+            <ellipse cx="60" cy="52" rx="42" ry="14" fill="url(#coinGrad)"/>
+            <!-- Top face -->
+            <ellipse cx="60" cy="38" rx="40" ry="12" fill="url(#coinTopGrad)"/>
+            <!-- Edge highlight -->
+            <path d="M20 52 Q60 28 100 52" stroke="#FFD700" stroke-width="1.5" fill="none" opacity="0.6"/>
+            <!-- UC text -->
+            <text x="60" y="46" text-anchor="middle" font-size="18" font-weight="900" fill="#101812" font-family="system-ui, sans-serif">UC</text>
+            <defs>
+                <linearGradient id="coinGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#FFD700"/>
+                    <stop offset="30%" stop-color="#F59E0B"/>
+                    <stop offset="70%" stop-color="#B45309"/>
+                    <stop offset="100%" stop-color="#78350F"/>
+                </linearGradient>
+                <linearGradient id="coinTopGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#FFF8DC"/>
+                    <stop offset="50%" stop-color="#FFD700"/>
+                    <stop offset="100%" stop-color="#F59E0B"/>
+                </linearGradient>
+            </defs>
+        </svg>
+    `;
+
     card.innerHTML = `
-        <div class="uc-badge">
-            <span class="uc-amount">${product.uc_amount}</span>
-            ${hasBonus ? `<span class="uc-bonus">+${bonusUc} бонус</span>` : ''}
-        </div>
-        <div class="uc-coin">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="12" cy="12" r="10" stroke="#10B981" stroke-width="2"/>
-                <text x="12" y="16" text-anchor="middle" font-size="8" font-weight="bold" fill="#10B981">UC</text>
-            </svg>
-        </div>
+        ${coinSvg}
         <div class="package-name">${product.name || `${product.uc_amount} UC`}</div>
-        <div class="package-price">
-            <span class="price-value">${formatPrice(product.price_uah)}</span>
-            <span class="price-currency">₴</span>
-        </div>
-        <div class="stepper" data-target="${product.id}">
-            <button class="stepper-btn stepper-decrease" data-target="${product.id}" data-action="decrease" aria-label="Уменьшить">−</button>
-            <span class="stepper-value" id="qty-${product.id}">1</span>
-            <button class="stepper-btn stepper-increase" data-target="${product.id}" data-action="increase" aria-label="Увеличить">+</button>
-        </div>
-        <button class="btn btn-primary btn-full package-add" data-product-id="${product.id}" data-name="${product.name || `${product.uc_amount} UC`}" data-price="${product.price_uah}" data-uc="${product.uc_amount}" data-custom="false" data-cost="${product.cost_uah || 0}" data-profit="${product.profit_uah || 0}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="9" cy="21" r="1"></circle>
-                <circle cx="20" cy="21" r="1"></circle>
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-            </svg>
-            В корзину
+        <div class="package-price">${formatPrice(product.price_uah)} ₴</div>
+        <button class="btn btn-primary package-select-btn" data-product-id="${product.id}" data-name="${product.name || `${product.uc_amount} UC`}" data-price="${product.price_uah}" data-uc="${product.uc_amount}" data-custom="false" data-cost="${product.cost_uah || 0}" data-profit="${product.profit_uah || 0}">
+            Выбрать
         </button>
     `;
 
-    const addBtn = card.querySelector('.package-add');
+    const addBtn = card.querySelector('.package-select-btn');
     addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const btn = e.currentTarget;
@@ -507,57 +448,16 @@ function formatPrice(value) {
     return n % 1 === 0 ? n.toFixed(0) : n.toFixed(2);
 }
 
-function handlePackageCardClick(e) {
-    const stepperBtn = e.target.closest('.stepper-btn');
-    if (stepperBtn) {
-        const target = stepperBtn.dataset.target;
-        const action = stepperBtn.classList.contains('stepper-increase') ? 'increase' : 'decrease';
-        handleStepperClick(target, action);
-        return;
-    }
-
-    const addBtn = e.target.closest('.package-add');
+function handlePackageGridClick(e) {
+    const addBtn = e.target.closest('.package-select-btn');
     if (addBtn) return;
 
     const card = e.target.closest('.package-card');
     if (!card) return;
 
-    const productId = parseInt(card.dataset.productId, 10);
-    const product = state.products.find(p => p.id === productId);
-    if (!product) return;
-
-    document.querySelectorAll('.package-card').forEach(c => {
-        c.classList.toggle('selected', parseInt(c.dataset.productId, 10) === productId);
-    });
-
-    const qtyEl = document.getElementById(`qty-${productId}`);
-    const qty = qtyEl ? parseInt(qtyEl.textContent || '1', 10) : 1;
-
-    const productData = {
-        product_id: product.id,
-        name: product.name || `${product.uc_amount} UC`,
-        price_uah: product.price_uah,
-        uc_amount: product.uc_amount,
-        is_custom: false,
-        cost_uah: product.cost_uah || 0,
-        profit_uah: product.profit_uah || 0,
-    };
-
-    for (let i = 0; i < qty; i++) {
-        addToCart(productData);
-    }
-}
-
-function handleStepperClick(target, action) {
-    if (target === 'custom') return;
-
-    const productId = parseInt(target, 10);
-    const qtyEl = document.getElementById(`qty-${productId}`);
-    if (qtyEl) {
-        const currentQty = parseInt(qtyEl.textContent || '1', 10);
-        const newQty = action === 'increase' ? currentQty + 1 : Math.max(1, currentQty - 1);
-        qtyEl.textContent = newQty;
-    }
+    // Visual selection feedback
+    document.querySelectorAll('.package-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
 }
 
 function updateCustomPricePreview() {
@@ -601,9 +501,7 @@ function addCustomToCart() {
     // Reset custom input
     state.customUcAmount = 325;
     state.customQty = 1;
-    if (els.customUcSlider) els.customUcSlider.value = 325;
     if (els.customUcInput) els.customUcInput.value = 325;
-    if (els.customQty) els.customQty.textContent = 1;
     updateCustomPricePreview();
 }
 
@@ -653,16 +551,20 @@ function updateCartQuantity(index, delta) {
 }
 
 function updateCartUI() {
-    // Update floating cart badge only
+    // Only update floating cart badge
     updateCartBadge();
 }
 
 function updateCartBadge() {
     const badge = document.getElementById('cart-badge');
+    const floatingCart = document.getElementById('floating-cart');
     const count = state.cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
     if (badge) {
         badge.textContent = count;
         badge.style.display = count > 0 ? 'flex' : 'none';
+    }
+    if (floatingCart && count > 0) {
+        floatingCart.classList.remove('hidden');
     }
 }
 
@@ -679,14 +581,6 @@ function closeCheckoutDrawer() {
     if (els.checkoutDrawer) {
         els.checkoutDrawer.classList.add('hidden');
         els.checkoutBackdrop.classList.add('hidden');
-    }
-}
-
-function toggleCheckoutDrawer() {
-    if (els.checkoutDrawer.classList.contains('hidden')) {
-        openCheckoutDrawer();
-    } else {
-        closeCheckoutDrawer();
     }
 }
 
@@ -774,7 +668,7 @@ function updateCheckoutCartUI() {
         els.checkoutCartItems.appendChild(el);
     });
 
-    // Add event listeners for cart item steppers and remove buttons
+    // Add event listeners
     els.checkoutCartItems.querySelectorAll('.stepper-btn[data-index]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const index = parseInt(e.currentTarget.dataset.index, 10);
@@ -910,7 +804,6 @@ function updateCheckoutSummary() {
 
     if (els.summaryTotal) els.summaryTotal.textContent = `${formatPrice(total)} ₴`;
 
-    // Enable/disable pay button
     const isValid = /^\d{5,12}$/.test(state.pubgId);
     if (els.step4Pay) els.step4Pay.disabled = !isValid || state.cart.length === 0 || !state.selectedPaymentProvider;
 }
@@ -920,7 +813,6 @@ async function renderCheckoutPaymentMethods() {
 
     const amount = state.orderData.total_amount;
 
-    // Fetch available providers from API
     let methods = [];
     try {
         const response = await fetch(`${API_BASE}/api/payment-methods/available`);
@@ -932,7 +824,6 @@ async function renderCheckoutPaymentMethods() {
         console.warn('Failed to fetch payment methods:', e);
     }
 
-    // Fallback if API call fails
     if (!methods.length) {
         methods = [
             { id: 'liqpay', name: 'Карта Украины (Visa / Mastercard)', desc: `Оплата картой Visa / Mastercard / Google Pay / Apple Pay · ${formatPrice(amount)} ₴`, icon: '💳', recommended: true },
@@ -1018,7 +909,6 @@ async function processPayment() {
         updateCartUI();
         updateCartBadge();
 
-        // Create payment
         await createPaymentForOrder(order.id, state.selectedPaymentProvider);
     } catch (error) {
         showToast(error.message, 'error');
@@ -1056,7 +946,6 @@ async function createPaymentForOrder(orderId, provider) {
         state.orderData.payment_id = payment.payment_id;
         state.orderData.payment_provider = provider;
 
-        // Close drawer and show status screen
         closeCheckoutDrawer();
         showStatusScreen(orderId);
     } catch (error) {
@@ -1083,15 +972,14 @@ function updateStatusUI(status) {
     const statusConfig = {
         pending: { iconClass: 'icon-pending', title: 'Ожидание оплаты', desc: 'Оплатите заказ выбранным способом', showPayBtn: !!state.orderData?.payment_url },
         paid: { iconClass: 'icon-paid', title: 'Оплачено!', desc: 'Админ вышлет UC в течение 5–30 минут', showPayBtn: false },
-        delivering: { iconClass: 'icon-delivering', title: 'Выдача UC...', desc: 'Пополняем ваш счёт', showPayBtn: false },
-        delivered: { iconClass: 'icon-delivered', title: 'UC зачислены!', desc: 'Проверьте баланс в игре. Спасибо за покупку!', showPayBtn: false },
-        failed: { iconClass: 'icon-paid', title: 'Ошибка оплаты', desc: 'Оплата не прошла. Попробуйте снова.', showPayBtn: !!state.orderData?.payment_url },
-        cancelled: { iconClass: 'icon-paid', title: 'Отменён', desc: 'Заказ был отменён.', showPayBtn: false },
+        delivering: { iconClass: 'icon-paid', title: 'Выдача UC...', desc: 'Пополняем ваш счёт', showPayBtn: false },
+        delivered: { iconClass: 'icon-paid', title: 'UC зачислены!', desc: 'Проверьте баланс в игре. Спасибо за покупку!', showPayBtn: false },
+        failed: { iconClass: 'icon-pending', title: 'Ошибка оплаты', desc: 'Оплата не прошла. Попробуйте снова.', showPayBtn: !!state.orderData?.payment_url },
+        cancelled: { iconClass: 'icon-pending', title: 'Отменён', desc: 'Заказ был отменён.', showPayBtn: false },
     };
 
     const config = statusConfig[status] || statusConfig.pending;
 
-    // Update status icon
     if (els.statusIcon) {
         const icons = els.statusIcon.querySelectorAll('svg');
         icons.forEach(icon => icon.style.display = 'none');
@@ -1103,7 +991,6 @@ function updateStatusUI(status) {
     els.statusDescription.textContent = config.desc;
     if (els.payBtn) els.payBtn.style.display = config.showPayBtn ? 'flex' : 'none';
 
-    // Update progress tracker
     const statuses = ['pending', 'paid', 'delivering', 'delivered'];
     const currentIndex = statuses.indexOf(status);
 
@@ -1115,7 +1002,6 @@ function updateStatusUI(status) {
         else if (i === currentIndex) stepEl.classList.add('active');
     });
 
-    // Update timestamps
     const timeMap = { pending: '1', paid: '2', delivering: '3', delivered: '4' };
     const timeEl = timeMap[status] ? document.getElementById(`time-${timeMap[status]}`) : null;
     if (timeEl && (timeEl.textContent === '—' || !timeEl.textContent.trim())) {
@@ -1167,7 +1053,6 @@ async function loadProfileData() {
     try {
         const baseUrl = API_BASE.replace('/app', '');
 
-        // Fetch user info
         const userResponse = await fetch(`${baseUrl}/api/users/${userId}`);
         if (userResponse.ok) {
             const user = await userResponse.json();
@@ -1178,14 +1063,11 @@ async function loadProfileData() {
             els.profileId.textContent = `ID: ${userId}`;
         }
 
-        // Build referral link
         const botUsername = 'vendetta_uc_bot';
         const referralLink = `https://t.me/${botUsername}?startapp=ref_${userId}`;
         els.referralLink.value = referralLink;
 
-        // Fetch order history
         await loadOrderHistory(userId);
-
     } catch (error) {
         console.error('Profile load error:', error);
         els.profileName.textContent = 'Ошибка загрузки';
@@ -1267,15 +1149,11 @@ function showScreen(screenId) {
     const target = document.getElementById(screenId);
     if (target) target.classList.add('active');
 
-    // Update bottom nav
     const screenMap = {
         'catalog-screen': 'catalog',
         'profile-screen': 'profile',
         'status-screen': 'catalog',
-        'payment-screen': 'catalog',
     };
-    const navScreen = screenMap[screenId] || 'catalog';
-    els.navButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.screen === navScreen));
 }
 
 function copyOrderId() {
@@ -1329,12 +1207,10 @@ function checkPwaInstall() {
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         state.deferredPrompt = e;
-        if (els.pwaInstallBtn) els.pwaInstallBtn.classList.remove('hidden');
         if (els.pwaInstallBtnProfile) els.pwaInstallBtnProfile.classList.remove('hidden');
     });
 
     if (navigator.standalone === false && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
-        if (els.pwaInstallBtn) els.pwaInstallBtn.classList.remove('hidden');
         if (els.pwaInstallBtnProfile) els.pwaInstallBtnProfile.classList.remove('hidden');
     }
 }
@@ -1347,7 +1223,6 @@ function promptPwaInstall() {
                 showToast('Приложение установлено!', 'success');
             }
             state.deferredPrompt = null;
-            if (els.pwaInstallBtn) els.pwaInstallBtn.classList.add('hidden');
             if (els.pwaInstallBtnProfile) els.pwaInstallBtnProfile.classList.add('hidden');
         });
     } else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
@@ -1355,7 +1230,6 @@ function promptPwaInstall() {
     }
 }
 
-// Spinning animation
 const style = document.createElement('style');
 style.textContent = `
     @keyframes spin {
