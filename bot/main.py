@@ -62,27 +62,43 @@ def get_web_app_keyboard() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="⚙️ Настроить Mini App URL", callback_data="config_needed")]
         ])
 
+    # Color-coded rows per specification:
+    # Green = Mini App / catalog (emerald)
+    # Purple = Order / referral (violet/royal)
+    # Blue = Orders / support (sky blue)
+    # Gold = Promotions / profile / admin (gold/amber)
+    # Цвета и стили (используем emoji для визуальной структуры)
     return InlineKeyboardMarkup(inline_keyboard=[
-        # Row 1: 🛒 Открыть магазин UC (WebApp - Green)
+        # Row 1: 🛒 Открыть магазин UC (WebApp)
         [InlineKeyboardButton(
-            text="🛒 Открыть магазин UC",
+            text="🛒 ОТКРЫТЬ ВЕСЬ АССОРТИМЕНТ",
             web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
         )],
-        # Row 2: 📲 Заказать через бота (Callback - Purple)
+        # Row 2: 📱 Товары PUBG MOBILE
         [InlineKeyboardButton(
-            text="📲 Заказать через бота",
+            text="📱 ТОВАРЫ PUBG MOBILE",
             callback_data="buy_via_bot"
         )],
-        # Row 3: 📋 Мои заказы | 💬 Поддержка (Blue + Support URL)
+        # Row 3: ⭐ Товары Telegram
+        [InlineKeyboardButton(
+            text="⭐ Товары Telegram",
+            callback_data="telegram_goods"
+        )],
+        # Row 4: Промокоды | Заработать
         [
-            InlineKeyboardButton(text="📋 Мои заказы", callback_data="my_orders"),
-            InlineKeyboardButton(text="💬 Поддержка", url="https://t.me/vendetta_shop_manager")
+            InlineKeyboardButton(text="🏷 Промокоды", callback_data="my_orders"),
+            InlineKeyboardButton(text="👥 Заработать", callback_data="referral_stats")
         ],
-        # Row 4: 👥 Реферальная программа | 📖 Помощь
-        [
-            InlineKeyboardButton(text="👥 Реферальная программа", callback_data="referral_stats"),
-            InlineKeyboardButton(text="📖 Помощь", callback_data="show_help")
-        ],
+        # Row 5: Все игры и сервисы
+        [InlineKeyboardButton(
+            text="🎮 Все игры и сервисы",
+            callback_data="all_games"
+        )],
+        # Row 6: Качественный VPN
+        [InlineKeyboardButton(
+            text="🛡 Качественный VPN | 3 дня беспл.",
+            url="https://t.me/vendetta_shop_manager"
+        )],
     ])
 
 
@@ -97,146 +113,6 @@ def get_cancel_keyboard() -> InlineKeyboardMarkup:
     """Cancel keyboard for FSM."""
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="❌ Отменить", callback_data="cancel_order")]
-    ])
-
-
-async def get_package_selection_keyboard() -> InlineKeyboardMarkup:
-    """Create inline keyboard with package grid from catalog."""
-    base_url = bot_settings.MINI_APP_URL.replace('/app', '')
-    try:
-        response = await http_client.get(f"{base_url}/api/catalog")
-        if response.is_success:
-            products = response.json()
-    except Exception as e:
-        logger.error(f"Failed to load catalog for keyboard: {e}")
-        products = []
-
-    # Build package grid (2 columns)
-    rows = []
-    row = []
-    for i, product in enumerate(products):
-        if product.get("is_custom"):
-            continue
-        uc = product.get("uc_amount", 0)
-        price = product.get("price_uah", 0)
-        bonus = ""
-        if uc >= 660:
-            bonus_text = {
-                325: "+25", 660: "+60", 1800: "+300",
-                3850: "+850", 8100: "+2100",
-                16200: "+4200", 24300: "+6300",
-                32400: "+8400", 40500: "+10500", 81000: "+21000"
-            }.get(uc, "")
-            if bonus_text:
-                bonus = f" {bonus_text}"
-
-        btn_text = f"{uc} UC{bonus} — {price:.0f} ₴"
-        row.append(InlineKeyboardButton(
-            text=btn_text,
-            callback_data=f"pkg_{product['id']}"
-        ))
-
-        if len(row) == 2 or i == len([p for p in products if not p.get("is_custom")]) - 1:
-            rows.append(row)
-            row = []
-
-    # Add custom UC button
-    rows.append([InlineKeyboardButton(
-        text="✏️ Своё количество (325–81000 UC)",
-        callback_data="pkg_custom"
-    )])
-
-    rows.append([InlineKeyboardButton(text="❌ Отменить", callback_data="cancel_order")])
-
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-async def get_payment_methods_keyboard() -> InlineKeyboardMarkup:
-    """Create keyboard with available Ukrainian payment methods + USDT crypto."""
-    base_url = bot_settings.MINI_APP_URL.replace('/app', '')
-    rows = []
-
-    # Check which providers are configured
-    try:
-        from backend.config import settings
-
-        # Ukrainian card payments (LiqPay)
-        if settings.LIQPAY_PUBLIC_KEY and settings.LIQPAY_PRIVATE_KEY:
-            rows.append([InlineKeyboardButton(
-                text="💳 Карта Украины (Visa/Mastercard) — LiqPay",
-                callback_data="pay_liqpay"
-            )])
-
-        # Ukrainian bank payments (Monobank)
-        if settings.MONOBANK_API_TOKEN:
-            rows.append([InlineKeyboardButton(
-                text="🏦 Монобанк / Приват24",
-                callback_data="pay_monobank"
-            )])
-
-        # Crypto USDT (NOWPayments)
-        if settings.NOWPAYMENTS_API_KEY and settings.NOWPAYMENTS_IPN_SECRET:
-            rows.append([InlineKeyboardButton(
-                text="💎 USDT (TRC20/ERC20) — NOWPayments",
-                callback_data="pay_nowpayments"
-            )])
-
-        # Crypto USDT (CryptoCloud)
-        if settings.CRYPTOCLOUD_API_KEY and settings.CRYPTOCLOUD_SHOP_ID:
-            rows.append([InlineKeyboardButton(
-                text="💎 USDT — CryptoCloud",
-                callback_data="pay_cryptocloud"
-            )])
-
-        # WayForPay - only if explicitly configured (shown at the end)
-        if settings.WAYFORPAY_MERCHANT_ACCOUNT and settings.WAYFORPAY_MERCHANT_SECRET:
-            rows.append([InlineKeyboardButton(
-                text="💳 WayForPay (Card/Crypto)",
-                callback_data="pay_wayforpay"
-            )])
-
-        # Fondy - only if explicitly configured
-        if settings.FONDY_MERCHANT_ID and settings.FONDY_SECRET_KEY:
-            rows.append([InlineKeyboardButton(
-                text="💳 Fondy (Card/Crypto)",
-                callback_data="pay_fondy"
-            )])
-    except Exception as e:
-        logger.error(f"Error checking payment providers: {e}")
-        pass
-
-    # Fallback if none configured (show what would be available when configured)
-    if not rows:
-        rows = [
-            [InlineKeyboardButton(text="💳 Карта Украины (LiqPay) — настройте ключи", callback_data="pay_liqpay")],
-            [InlineKeyboardButton(text="🏦 Монобанк / Приват24 — настройте токен", callback_data="pay_monobank")],
-            [InlineKeyboardButton(text="💎 USDT (NOWPayments) — настройте ключи", callback_data="pay_nowpayments")],
-            [InlineKeyboardButton(text="💎 USDT (CryptoCloud) — настройте ключи", callback_data="pay_cryptocloud")],
-        ]
-
-    rows.append([InlineKeyboardButton(text="⬅️ Назад к проверке", callback_data="back_to_confirm")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def get_verification_keyboard() -> InlineKeyboardMarkup:
-    """Keyboard for data verification step."""
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✅ Подтвердить", callback_data="confirm_data_yes")],
-        [InlineKeyboardButton(text="🔄 Изменить PUBG ID", callback_data="confirm_change_pubg")],
-        [InlineKeyboardButton(text="🔄 Изменить пакет", callback_data="confirm_change_pkg")],
-        [InlineKeyboardButton(text="❌ Отменить", callback_data="cancel_order")],
-    ])
-
-
-def get_payment_confirmation_keyboard(payment_url: str, order_id: int) -> InlineKeyboardMarkup:
-    """Keyboard with payment WebApp button."""
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(
-            text="💳 Перейти к оплате",
-            web_app=WebAppInfo(url=payment_url)
-        )],
-        [InlineKeyboardButton(text="⬅️ Изменить способ оплаты", callback_data="back_to_payment")],
-        [InlineKeyboardButton(text="❌ Отменить заказ", callback_data="cancel_order")],
     ])
 
 
@@ -277,10 +153,10 @@ async def cmd_start(message: Message):
         logger.warning(f"Failed to sync user: {e}")
 
     welcome_text = (
-        "🎮 <b>VENDETTA UC SHOP</b>\n\n"
-        "💎 Покупка UC в PUBG Mobile — быстро, безопасно, выгодно.\n"
-        "⚡ Выдача вручную через Midasbuy за 5–30 минут.\n"
-        "🇺🇦 Оплата картами Украины и криптовалютой.\n\n"
+        "🎮 <b>VENDETTA UC SHOP • 24/7</b>\n\n"
+        "🔥 <b>Личный магазин UC</b> — fastest way to buy PUBG Mobile UC.\n"
+        "⚡ Выдача вручную через Midasbuy — за 5–30 минут.\n"
+        "🇺🇦 Полная поддержка украинских карт и криптовалют.\n\n"
         "━━━━━━━━━━━━━━━━━━━━━━\n"
         "<b>Что умеет этот бот:</b>\n"
         "• 🛒 Магазин UC через Mini App\n"
@@ -288,7 +164,7 @@ async def cmd_start(message: Message):
         "• 📋 История заказов и статусы\n"
         "• 👥 Реферальная программа (50 UC за друга)\n"
         "• 💬 Поддержка 24/7\n\n"
-        "📩 Поддержка: @vendetta_shop_manager"
+        "📩 <b>Поддержка:</b> @vendetta_shop_manager"
     )
 
     await message.answer(
@@ -447,10 +323,10 @@ async def callback_back_to_menu(callback: CallbackQuery, state: FSMContext):
     """Return to main menu."""
     await state.clear()
     welcome_text = (
-        "🎮 <b>VENDETTA UC SHOP</b>\n\n"
-        "💎 Покупка UC в PUBG Mobile — быстро, безопасно, выгодно.\n"
-        "⚡ Выдача вручную через Midasbuy за 5–30 минут.\n"
-        "🇺🇦 Оплата картами Украины и криптовалютой.\n\n"
+        "🎮 <b>VENDETTA UC SHOP • 24/7</b>\n\n"
+        "🔥 <b>Личный магазин UC</b> — fastest way to buy PUBG Mobile UC.\n"
+        "⚡ Выдача вручную через Midasbuy — за 5–30 минут.\n"
+        "🇺🇦 Полная поддержка украинских карт и криптовалют.\n\n"
         "━━━━━━━━━━━━━━━━━━━━━━\n"
         "<b>Что умеет этот бот:</b>\n"
         "• 🛒 Магазин UC через Mini App\n"
@@ -458,7 +334,7 @@ async def callback_back_to_menu(callback: CallbackQuery, state: FSMContext):
         "• 📋 История заказов и статусы\n"
         "• 👥 Реферальная программа (50 UC за друга)\n"
         "• 💬 Поддержка 24/7\n\n"
-        "📩 Поддержка: @vendetta_shop_manager"
+        "📩 <b>Поддержка:</b> @vendetta_shop_manager"
     )
     await callback.message.edit_text(welcome_text, reply_markup=get_web_app_keyboard())
 
@@ -729,7 +605,7 @@ async def back_to_confirm(callback: CallbackQuery, state: FSMContext):
     await state.set_state(OrderFSM.confirming_data)
 
 
-@dp.callback_query(OrderFSM.confirming_payment, F.data.startswith("create_payment_"))
+@dp.callback_query(F.data.startswith("create_payment_"))
 async def callback_create_payment(callback: CallbackQuery, state: FSMContext):
     """Create order and payment link."""
     provider = callback.data.replace("create_payment_", "")
@@ -897,7 +773,9 @@ async def callback_copy_ref(callback: CallbackQuery):
     await callback.answer(
         f"Ссылка: {referral_link}\n\nНажмите и удерживайте для копирования",
         show_alert=True
-    )
+
+
+)
 
 
 # ============ Admin Handlers ============
@@ -1058,6 +936,8 @@ async def notify_user_order_status(user_id: int, order_id: int, status: str):
     except Exception as e:
         logger.error(f"Failed to notify user {user_id}: {e}")
 
+
+# ============ Main Bot Entry Point ============
 
 async def main():
     """Main bot entry point."""
