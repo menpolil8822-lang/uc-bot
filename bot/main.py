@@ -70,7 +70,7 @@ def get_web_app_keyboard() -> InlineKeyboardMarkup:
         )],
         # Row 2: Заказать через бота
         [InlineKeyboardButton(
-            text="⚡ Заказать через бота ⚡",
+            text="📲 Заказать через бота ⚡",
             callback_data="buy_via_bot"
         )],
         # Row 3: Мои заказы | Поддержка
@@ -81,7 +81,7 @@ def get_web_app_keyboard() -> InlineKeyboardMarkup:
         # Row 4: Реферальная программа | Помощь
         [
             InlineKeyboardButton(text="👥 Реферальная программа 💎", callback_data="referral_stats"),
-            InlineKeyboardButton(text="❓ Помощь ❓", callback_data="show_help")
+            InlineKeyboardButton(text="📖 Помощь ❓", callback_data="show_help")
         ],
     ])
 
