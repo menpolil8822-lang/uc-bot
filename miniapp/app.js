@@ -5,7 +5,7 @@
    =================================== */
 
 let API_BASE = '';
-const tg = window.Telegram.WebApp;
+const tg = (window.Telegram && window.Telegram.WebApp) || {};
 
 const state = {
     products: [],
@@ -150,7 +150,7 @@ function setupEventListeners() {
             if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
                 showScreen('catalog-screen');
             } else if (active?.id === 'catalog-screen') {
-                tg.close();
+                if (tg.close) tg.close();
             }
         });
     }
@@ -213,14 +213,16 @@ function setupEventListeners() {
 
     // Telegram Back button
     try {
-        tg.BackButton.onClick(() => {
-            const active = document.querySelector('.screen.active');
-            if (active?.id === 'catalog-screen') {
-                tg.close();
-            } else if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
-                showScreen('catalog-screen');
-            }
-        });
+        if (tg.BackButton) {
+            tg.BackButton.onClick(() => {
+                const active = document.querySelector('.screen.active');
+                if (active?.id === 'catalog-screen') {
+                    if (tg.close) tg.close();
+                } else if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
+                    showScreen('catalog-screen');
+                }
+            });
+        }
     } catch (e) { /* ignore */ }
 
     // Dynamic Back button visibility
@@ -228,9 +230,9 @@ function setupEventListeners() {
         new MutationObserver(() => {
             const active = document.querySelector('.screen.active');
             if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
-                try { tg.BackButton.show(); } catch (e) { /* ignore */ }
+                try { if (tg.BackButton) tg.BackButton.show(); } catch (e) { /* ignore */ }
             } else {
-                try { tg.BackButton.hide(); } catch (e) { /* ignore */ }
+                try { if (tg.BackButton) tg.BackButton.hide(); } catch (e) { /* ignore */ }
             }
         }).observe(document.getElementById('app'), { childList: true, subtree: true, attributes: true });
     } catch (e) { /* ignore */ }
@@ -238,9 +240,9 @@ function setupEventListeners() {
 
 function initTelegramWebApp() {
     try {
-        tg.expand();
-        tg.setHeaderColor('#070b09');
-        tg.setBackgroundColor('#070b09');
+        if (tg.expand) tg.expand();
+        if (tg.setHeaderColor) tg.setHeaderColor('#070b09');
+        if (tg.setBackgroundColor) tg.setBackgroundColor('#070b09');
     } catch (e) { /* not in Telegram */ }
     if (tg.initData) window.tgInitData = tg.initData;
 
@@ -252,7 +254,11 @@ function initTelegramWebApp() {
         ? 'http://localhost:8000'
         : window.location.origin;
 
-    try { tg.ready(); } catch (e) { /* ignore */ }
+    try { if (tg.ready) tg.ready(); } catch (e) { /* ignore */ }
+}
+
+function getUserId() {
+    return tg.initDataUnsafe?.user?.id || null;
 }
 
 async function upsertUser() {
@@ -321,6 +327,21 @@ async function loadCatalog() {
     }
 }
 
+function renderDemoCatalog() {
+    const demo = [
+        { id: 100, uc_amount: 325, name: '325 UC', description: '300 + 25 UC бонус', price_uah: 230, cost_uah: 227, profit_uah: 3, is_custom: false },
+        { id: 101, uc_amount: 660, name: '660 UC', description: '600 + 60 UC бонус', price_uah: 460, cost_uah: 455, profit_uah: 5, is_custom: false },
+        { id: 102, uc_amount: 1800, name: '1800 UC', description: '1500 + 300 UC бонус', price_uah: 1150, cost_uah: 1137, profit_uah: 13, is_custom: false },
+        { id: 103, uc_amount: 3850, name: '3850 UC', description: '3000 + 850 UC бонус', price_uah: 2300, cost_uah: 2275, profit_uah: 25, is_custom: false },
+        { id: 104, uc_amount: 8100, name: '8100 UC', description: '6000 + 2100 UC бонус', price_uah: 4600, cost_uah: 4550, profit_uah: 50, is_custom: false },
+        { id: 105, uc_amount: 81000, name: '81000 UC', description: '60000 + 21000 UC бонус', price_uah: 46000, cost_uah: 45495, profit_uah: 505, is_custom: false },
+        { id: 200, uc_amount: 8100, name: 'Своё количество', description: 'От 325 до 81000 UC', price_uah: 4600, cost_uah: 4550, profit_uah: 50, is_custom: true, min_uc: 325, max_uc: 81000 },
+    ];
+    state.products = demo;
+    renderPackages();
+    updateCustomPricePreview();
+}
+
 function renderPackages() {
     if (!els.packagesGrid) return;
     els.packagesGrid.innerHTML = '';
@@ -347,6 +368,29 @@ function renderPackages() {
     }
 
     products.forEach(product => els.packagesGrid.appendChild(createPackageCard(product)));
+}
+
+function showScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const el = document.getElementById(screenId);
+    if (el) el.classList.add('active');
+}
+
+function clearFieldError(el) {
+    if (!el) return;
+    el.classList.remove('field-error', 'field-success');
+}
+
+function setFieldError(el) {
+    if (!el) return;
+    el.classList.add('field-error');
+    el.classList.remove('field-success');
+}
+
+function setFieldSuccess(el) {
+    if (!el) return;
+    el.classList.add('field-success');
+    el.classList.remove('field-error');
 }
 
 function createPackageCard(product) {
@@ -498,7 +542,7 @@ function addToCart(productData) {
     updateCartUI();
     updateCartBadge();
     showToast(`${productData.name} добавлен в корзину`, 'success');
-    try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
+    try { if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) { /* ignore */ }
 
     openCartScreen();
 }
@@ -931,8 +975,8 @@ function startStatusPolling(orderId) {
                     clearInterval(state.pollInterval);
                     state.pollInterval = null;
                     try {
-                        if (order.status === 'delivered') tg.HapticFeedback?.notificationOccurred?.('success');
-                        else if (order.status === 'failed') tg.HapticFeedback?.notificationOccurred?.('error');
+                        if (order.status === 'delivered' && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+                        else if (order.status === 'failed' && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
                     } catch (e) { /* ignore */ }
                 }
             }
