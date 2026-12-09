@@ -147,22 +147,14 @@ async def cmd_start(message: Message):
 
     keyboard = get_web_app_keyboard()
 
-    # Send photo banner with caption - use the banner from assets served by web service
+    # Send welcome message with keyboard (text only, like in photo)
     try:
-        from aiogram.types import URLInputFile
-        banner_url = f"{bot_settings.MINI_APP_URL.replace('/app', '')}/static/assets/banner.webp"
-        await message.answer_photo(
-            photo=URLInputFile(banner_url),
-            caption=welcome_text,
-            reply_markup=keyboard
-        )
-    except Exception as e:
-        # Fallback to text message if photo fails
-        logger.warning(f"Could not send photo banner: {e}")
         await message.answer(
             welcome_text,
             reply_markup=keyboard
         )
+    except Exception as e:
+        logger.warning(f"Could not send welcome message: {e}")
 
 
 @dp.message(Command("help"))
