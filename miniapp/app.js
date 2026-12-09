@@ -630,19 +630,19 @@ function renderCartUI() {
 
 /* -------- Cart screen: PUBG ID, promo, tips, total -------- */
 function validatePubgId() {
-    const value = els?.pubgIdInput?.value?.trim() || '';
+    const value = els.pubgIdInput?.value?.trim() || '';
     const isValid = /^\d{5,12}$/.test(value);
     state.pubgId = value;
 
     if (value === '') {
-        clearFieldError(els?.pubgIdInput);
-        if (els?.pubgError) els?.pubgError.textContent = '';
+        clearFieldError(els.pubgIdInput);
+        if (els.pubgError) els.pubgError.textContent = '';
     } else if (!isValid) {
-        setFieldError(els?.pubgIdInput);
-        if (els?.pubgError) els?.pubgError.textContent = 'PUBG ID должен содержать 5–12 цифр';
+        setFieldError(els.pubgIdInput);
+        if (els.pubgError) els.pubgError.textContent = 'PUBG ID должен содержать 5–12 цифр';
     } else {
-        setFieldSuccess(els?.pubgIdInput);
-        if (els?.pubgError) els?.pubgError.textContent = '';
+        setFieldSuccess(els.pubgIdInput);
+        if (els.pubgError) els.pubgError.textContent = '';
     }
 
     updateCartTotal();
