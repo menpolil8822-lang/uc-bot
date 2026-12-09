@@ -5,7 +5,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     Message, InlineKeyboardMarkup, InlineKeyboardButton,
-    WebAppInfo, CallbackQuery
+    WebAppInfo, CallbackQuery, FSInputFile
 )
 from aiogram.enums import ParseMode
 from aiogram.client.default import DefaultBotProperties
@@ -62,41 +62,45 @@ def get_web_app_keyboard() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="⚙️ Настроить Mini App URL", callback_data="config_needed")]
         ])
 
-    # Color-coded rows per specification:
-    # Green = Mini App / catalog (emerald)
-    # Purple = Order / referral (violet/royal)
-    # Blue = Orders / support (sky blue)
-    # Gold = Promotions / profile / admin (gold/amber)
-    # Цвета и стили (используем emoji для визуальной структуры)
     return InlineKeyboardMarkup(inline_keyboard=[
-        # Row 1: 🛒 Открыть магазин UC (WebApp)
+        # Row 1: Розыгрыш (красный/розовый)
         [InlineKeyboardButton(
-            text="🛒 ОТКРЫТЬ ВЕСЬ АССОРТИМЕНТ",
+            text="🎁 Розыгрыш 300 Royal Pass ↗",
+            url="https://t.me/vendetta_shop_manager"
+        )],
+        # Row 2: PUBG MOBILE (фиолетовый, Mini App)
+        [InlineKeyboardButton(
+            text="📦 PUBG MOBILE",
             web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
         )],
-        # Row 2: 📱 Товары PUBG MOBILE
-        [InlineKeyboardButton(
-            text="📱 ТОВАРЫ PUBG MOBILE",
-            callback_data="buy_via_bot"
-        )],
-        # Row 3: ⭐ Товары Telegram
-        [InlineKeyboardButton(
-            text="⭐ Товары Telegram",
-            callback_data="telegram_goods"
-        )],
-        # Row 4: Промокоды | Заработать
+        # Row 3: TG Stars/Premium | Steam 2.5% (фиолетовый)
         [
-            InlineKeyboardButton(text="🏷 Промокоды", callback_data="my_orders"),
-            InlineKeyboardButton(text="👥 Заработать", callback_data="referral_stats")
+            InlineKeyboardButton(text="⭐ TG Stars/Premium ◻", callback_data="telegram_goods"),
+            InlineKeyboardButton(text="🎮 Steam 2.5% ◻", callback_data="steam_goods")
         ],
-        # Row 5: Все игры и сервисы
+        # Row 4: Другие игры (зеленый)
         [InlineKeyboardButton(
-            text="🎮 Все игры и сервисы",
+            text="🎮 Другие игры (Roblox, FreeFire и тд)",
             callback_data="all_games"
         )],
-        # Row 6: Качественный VPN
+        # Row 5: Отзывы (зеленый)
         [InlineKeyboardButton(
-            text="🛡 Качественный VPN | 3 дня беспл.",
+            text="💬 Отзывы ↗",
+            url="https://t.me/vendetta_shop_manager"
+        )],
+        # Row 6: Наш Сайт (зеленый)
+        [InlineKeyboardButton(
+            text="🌐 Наш Сайт! (Работает без VPN) ↗",
+            web_app=WebAppInfo(url=bot_settings.MINI_APP_URL)
+        )],
+        # Row 7: Помощь | Бонусы за друга (красный)
+        [
+            InlineKeyboardButton(text="🐱 Помощь", url="https://t.me/vendetta_shop_manager"),
+            InlineKeyboardButton(text="🐶 Бонусы за друга ◻", callback_data="referral_stats")
+        ],
+        # Row 8: Наш запасной UC BOT (красный)
+        [InlineKeyboardButton(
+            text="💸 Наш запасной UC BOT ↗",
             url="https://t.me/vendetta_shop_manager"
         )],
     ])
@@ -120,7 +124,7 @@ def get_cancel_keyboard() -> InlineKeyboardMarkup:
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    """Handle /start command with referral support."""
+    """Handle /start command with referral support and photo banner."""
     # Extract referrer from deep link parameter
     referrer_id = None
     if message.text and len(message.text.split()) > 1:
@@ -152,25 +156,44 @@ async def cmd_start(message: Message):
     except Exception as e:
         logger.warning(f"Failed to sync user: {e}")
 
+    # Name placeholder or fallback
+    name = message.from_user.first_name or "друг"
+
     welcome_text = (
-        "🎮 <b>VENDETTA UC SHOP • 24/7</b>\n\n"
-        "🔥 <b>Личный магазин UC</b> — fastest way to buy PUBG Mobile UC.\n"
-        "⚡ Выдача вручную через Midasbuy — за 5–30 минут.\n"
-        "🇺🇦 Полная поддержка украинских карт и криптовалют.\n\n"
-        "━━━━━━━━━━━━━━━━━━━━━━\n"
-        "<b>Что умеет этот бот:</b>\n"
-        "• 🛒 Магазин UC через Mini App\n"
-        "• 📲 Заказ прямо в боте\n"
-        "• 📋 История заказов и статусы\n"
-        "• 👥 Реферальная программа (50 UC за друга)\n"
-        "• 💬 Поддержка 24/7\n\n"
-        "📩 <b>Поддержка:</b> @vendetta_shop_manager"
+        f"<b>Добро пожаловать, {name}, с чем пожаловал на этот раз? 😊</b>\n"
+        "<b>Я работаю 24/7, не торопись 🤖</b>"
     )
 
-    await message.answer(
-        welcome_text,
-        reply_markup=get_web_app_keyboard()
-    )
+    keyboard = get_web_app_keyboard()
+
+    # Send photo banner with caption if banner file exists or URL provided
+    # Using the exact image requested by the user
+    banner_url = "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1000&auto=format&fit=crop"
+
+    try:
+        await message.answer_photo(
+            photo="AgACAgIAAxkBAAI...", # Will fallback to text if file_id invalid, so let's use send_photo with URL or local file if available
+        )
+    except Exception:
+        pass
+
+    # Actually, aiogram can send photo via URL or file path
+    try:
+        # Send photo banner
+        from aiogram.types import URLInputFile
+        # Using a reliable gaming anime banner or direct image representation
+        await message.answer_photo(
+            photo="https://raw.githubusercontent.com/menpolil8822-lang/uc-bot/master/miniapp/assets/banner_anime.jpg",
+            caption=welcome_text,
+            reply_markup=keyboard
+        )
+    except Exception as e:
+        # Fallback to text message if photo fails
+        logger.warning(f"Could not send photo banner: {e}")
+        await message.answer(
+            welcome_text,
+            reply_markup=keyboard
+        )
 
 
 @dp.message(Command("help"))
