@@ -1,6 +1,7 @@
 /* ===================================
    Vendetta UC — Mini App logic
-   Matches reference #62: two category tabs, custom quantity, 2-col card grid
+   Redesigned per competitor reference #65-71: green theme, new structure
+   Cart as separate screen (no drawer), payment bottom-sheet modal
    =================================== */
 
 let API_BASE = '';
@@ -11,7 +12,6 @@ const state = {
     search: '',
     tab: 'regular',
     cart: [],
-    checkoutStep: 1,
     promoCode: null,
     promoDiscount: 0,
     tipPercent: 0,
@@ -27,7 +27,8 @@ const state = {
     deferredPrompt: null,
 };
 
-const els = {};
+// ============ CACHE ELEMENTS ============
+let els = {};
 
 document.addEventListener('DOMContentLoaded', async () => {
     cacheElements();
@@ -44,71 +45,59 @@ document.addEventListener('DOMContentLoaded', async () => {
 function cacheElements() {
     // Screens
     els.catalogScreen = document.getElementById('catalog-screen');
+    els.cartScreen = document.getElementById('cart-screen');
     els.statusScreen = document.getElementById('status-screen');
     els.profileScreen = document.getElementById('profile-screen');
 
-    // Catalog elements
-    els.packagesGrid = document.getElementById('packages-grid');
+    // Catalog
     els.catTabs = document.querySelectorAll('.cat-tab');
+    els.packagesGrid = document.getElementById('packages-grid');
     els.customUcInput = document.getElementById('custom-uc-input');
-    els.customAddBtn = document.getElementById('custom-add-btn');
     els.customPricePreview = document.getElementById('custom-price-preview');
-    els.profileBtn = document.getElementById('profile-btn');
-    els.backToCatalogBtn = document.getElementById('back-to-catalog');
+    els.catalogSearch = document.getElementById('catalog-search');
 
-    // Checkout Drawer
-    els.checkoutDrawer = document.getElementById('checkout-drawer');
-    els.checkoutBackdrop = document.getElementById('checkout-backdrop');
-    els.checkoutClose = document.getElementById('checkout-close');
-    els.checkoutStepsIndicator = document.getElementById('checkout-steps-indicator');
-    els.step1 = document.getElementById('step-1');
-    els.step2 = document.getElementById('step-2');
-    els.step3 = document.getElementById('step-3');
-    els.step4 = document.getElementById('step-4');
-    els.checkoutCartItems = document.getElementById('checkout-cart-items');
-    els.step1Next = document.getElementById('step1-next');
-    els.step2Prev = document.getElementById('step2-prev');
-    els.step2Next = document.getElementById('step2-next');
-    els.step3Prev = document.getElementById('step3-prev');
-    els.step3Next = document.getElementById('step3-next');
-    els.step4Prev = document.getElementById('step4-prev');
-    els.step4Pay = document.getElementById('step4-pay');
-    els.checkoutPubgId = document.getElementById('checkout-pubg-id');
-    els.checkoutPubgIdError = document.getElementById('checkout-pubg-id-error');
-    els.checkoutPromoCode = document.getElementById('checkout-promo-code');
-    els.checkoutApplyPromo = document.getElementById('checkout-apply-promo');
-    els.checkoutPromoSuccess = document.getElementById('checkout-promo-success');
-    els.checkoutPromoError = document.getElementById('checkout-promo-error');
-    els.checkoutTipButtons = document.querySelectorAll('.tip-btn[data-tip]');
-    els.checkoutTipCustom = document.getElementById('checkout-tip-custom');
-    els.checkoutEmail = document.getElementById('checkout-email');
-    els.checkoutPaymentMethods = document.getElementById('checkout-payment-methods');
-    els.summaryItemsCount = document.getElementById('summary-items-count');
-    els.summaryPubgValue = document.getElementById('summary-pubg-value');
-    els.summaryBase = document.getElementById('summary-base');
-    els.summaryTipPercent = document.getElementById('summary-tip-percent');
-    els.summaryTip = document.getElementById('summary-tip');
-    els.summaryPromoRow = document.getElementById('summary-promo-row');
-    els.summaryPromoCode = document.getElementById('summary-promo-code');
-    els.summaryPromoDiscount = document.getElementById('summary-promo-discount');
-    els.summaryTotal = document.getElementById('summary-total');
+    // Header
+    els.headerCartBadge = document.getElementById('header-cart-badge');
+    els.headerCartBtn = document.getElementById('header-cart');
+    els.headerBackBtn = document.getElementById('header-back');
 
-    // Status Screen
+    // Cart screen
+    els.cartItems = document.getElementById('cart-items');
+    els.toggleIdBtn = document.querySelector('.toggle-btn[data-mode="id"]');
+    els.toggleCodeBtn = document.querySelector('.toggle-btn[data-mode="code"]');
+    els.pubgIdInput = document.getElementById('cart-pubg-id');
+    els.pubgNickname = document.getElementById('cart-pubg-nickname');
+    els.pubgError = document.getElementById('cart-pubg-error');
+    els.promoCodeInput = document.getElementById('cart-promo-code');
+    els.promoSuccess = document.getElementById('cart-promo-success');
+    els.promoError = document.getElementById('cart-promo-error');
+    els.tipsInput = document.getElementById('cart-tips');
+    els.cartTotalValue = document.getElementById('cart-total-value');
+    els.cartPayBtn = document.getElementById('cart-pay-btn');
+
+    // Floating cart bar
+    els.floatingCartBar = document.getElementById('floating-cart-bar');
+
+    // Payment modal
+    els.paymentModal = document.getElementById('payment-modal');
+    els.paymentBackdrop = document.getElementById('payment-backdrop');
+    els.paymentClose = document.getElementById('payment-close');
+    els.paymentMethods = document.getElementById('payment-methods');
+
+    // Status screen
     els.statusIcon = document.getElementById('status-icon');
     els.statusTitle = document.getElementById('status-title');
     els.statusDescription = document.getElementById('status-description');
+    els.statusSubtitle = document.getElementById('status-subtitle');
     els.detailOrderId = document.getElementById('detail-order-id');
-    els.detailIdLabel = document.getElementById('detail-id-label');
-    els.detailIdValue = document.getElementById('detail-id-value');
+    els.detailPubg = document.getElementById('detail-pubg');
     els.detailUc = document.getElementById('detail-uc');
     els.detailAmount = document.getElementById('detail-amount');
     els.detailProvider = document.getElementById('detail-provider');
-    els.payBtn = document.getElementById('pay-btn');
-    els.copyIdBtn = document.getElementById('copy-id-btn');
-    els.statusSubtitle = document.getElementById('status-subtitle');
     els.progressTracker = document.getElementById('progress-tracker');
+    els.payBtn = document.getElementById('pay-btn');
 
-    // Profile Screen
+    // Profile screen
     els.profileName = document.getElementById('profile-name');
     els.profileId = document.getElementById('profile-id');
     els.referralLink = document.getElementById('referral-link');
@@ -116,6 +105,7 @@ function cacheElements() {
     els.referralCount = document.getElementById('referral-count');
     els.referralEarnings = document.getElementById('referral-earnings');
     els.orderHistory = document.getElementById('order-history');
+    els.refreshHistoryBtn = document.getElementById('refresh-history');
     els.pwaInstallBtnProfile = document.getElementById('pwa-install-btn-profile');
 }
 
@@ -129,7 +119,15 @@ function setupEventListeners() {
         });
     });
 
-    // Custom UC input & add button
+    // Search input in header
+    if (els.catalogSearch) {
+        els.catalogSearch.addEventListener('input', (e) => {
+            state.search = e.target.value.toLowerCase();
+            renderPackages();
+        });
+    }
+
+    // Custom UC input
     if (els.customUcInput) {
         els.customUcInput.addEventListener('input', (e) => {
             const value = parseInt(e.target.value, 10);
@@ -139,112 +137,102 @@ function setupEventListeners() {
             }
         });
     }
-    if (els.customAddBtn) {
-        els.customAddBtn.addEventListener('click', addCustomToCart);
-    }
 
-    // Package cards - event delegation
+    // Package cards — event delegation
     if (els.packagesGrid) {
         els.packagesGrid.addEventListener('click', (e) => handlePackageGridClick(e));
     }
 
-    // Checkout drawer
-    if (els.checkoutClose) {
-        els.checkoutClose.addEventListener('click', closeCheckoutDrawer);
-    }
-    if (els.checkoutBackdrop) {
-        els.checkoutBackdrop.addEventListener('click', closeCheckoutDrawer);
+    // Header back
+    if (els.headerBackBtn) {
+        els.headerBackBtn.addEventListener('click', () => {
+            const active = document.querySelector('.screen.active');
+            if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
+                showScreen('catalog-screen');
+            } else if (active?.id === 'catalog-screen') {
+                tg.close();
+            }
+        });
     }
 
-    // Checkout steps navigation
-    if (els.step1Next) els.step1Next.addEventListener('click', () => goToCheckoutStep(2));
-    if (els.step2Prev) els.step2Prev.addEventListener('click', () => goToCheckoutStep(1));
-    if (els.step2Next) els.step2Next.addEventListener('click', () => validatePubgIdAndProceed());
-    if (els.step3Prev) els.step3Prev.addEventListener('click', () => goToCheckoutStep(2));
-    if (els.step3Next) els.step3Next.addEventListener('click', () => goToCheckoutStep(4));
-    if (els.step4Prev) els.step4Prev.addEventListener('click', () => goToCheckoutStep(3));
-    if (els.step4Pay) els.step4Pay.addEventListener('click', processPayment);
+    // Header cart — open cart screen
+    if (els.headerCartBtn) {
+        els.headerCartBtn.addEventListener('click', () => {
+            if (state.cart.length === 0) return;
+            openCartScreen();
+        });
+    }
+
+    // Cart screen — toggle payment mode
+    document.querySelectorAll('.toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.toggle-btn').forEach(b => b.classList.toggle('active', b === btn));
+        });
+    });
 
     // PUBG ID validation
-    if (els.checkoutPubgId) {
-        els.checkoutPubgId.addEventListener('input', validatePubgId);
-        els.checkoutPubgId.addEventListener('blur', validatePubgId);
+    if (els.pubgIdInput) {
+        els.pubgIdInput.addEventListener('input', validatePubgId);
+        els.pubgIdInput.addEventListener('blur', validatePubgId);
     }
 
-    // Promo code
-    if (els.checkoutApplyPromo) {
-        els.checkoutApplyPromo.addEventListener('click', applyPromoCode);
-    }
-    if (els.checkoutPromoCode) {
-        els.checkoutPromoCode.addEventListener('keypress', (e) => {
+    // Promo code — Enter key
+    if (els.promoCodeInput) {
+        els.promoCodeInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') applyPromoCode();
         });
     }
 
-    // Tip selector
-    els.checkoutTipButtons.forEach(btn => {
-        btn.addEventListener('click', () => selectTipPercent(parseInt(btn.dataset.tip, 10)));
-    });
-    if (els.checkoutTipCustom) {
-        els.checkoutTipCustom.addEventListener('input', (e) => {
+    // Tips input
+    if (els.tipsInput) {
+        els.tipsInput.addEventListener('input', (e) => {
             const val = parseInt(e.target.value, 10);
             if (!isNaN(val) && val >= 0 && val <= 100) selectTipPercent(val);
         });
     }
 
-    // Profile button
-    if (els.profileBtn) {
-        els.profileBtn.addEventListener('click', () => showProfileScreen());
-    }
-    if (els.backToCatalogBtn) {
-        els.backToCatalogBtn.addEventListener('click', () => showScreen('catalog-screen'));
+    // Cart pay button — open payment modal
+    if (els.cartPayBtn) {
+        els.cartPayBtn.addEventListener('click', openPaymentModal);
     }
 
-    // Status screen
-    if (els.payBtn) {
-        els.payBtn.addEventListener('click', () => {
-            if (state.orderData?.payment_url) tg.openLink(state.orderData.payment_url);
-        });
-    }
-    if (els.copyIdBtn) {
-        els.copyIdBtn.addEventListener('click', copyOrderId);
-    }
+    // Payment modal
+    if (els.paymentBackdrop) els.paymentBackdrop.addEventListener('click', closePaymentModal);
+    if (els.paymentClose) els.paymentClose.addEventListener('click', closePaymentModal);
 
-    // Profile screen
+    // Profile
     if (els.copyReferralBtn) {
         els.copyReferralBtn.addEventListener('click', copyReferralLink);
     }
-
-    // PWA Install
+    if (els.refreshHistoryBtn) {
+        els.refreshHistoryBtn.addEventListener('click', () => loadProfileData());
+    }
     if (els.pwaInstallBtnProfile) {
         els.pwaInstallBtnProfile.addEventListener('click', promptPwaInstall);
     }
 
-    // Back button handling
+    // Telegram Back button
     try {
         tg.BackButton.onClick(() => {
             const active = document.querySelector('.screen.active');
             if (active?.id === 'catalog-screen') {
-                if (!els.checkoutDrawer.classList.contains('hidden')) {
-                    closeCheckoutDrawer();
-                } else {
-                    tg.close();
-                }
+                tg.close();
             } else if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
                 showScreen('catalog-screen');
             }
         });
     } catch (e) { /* ignore */ }
 
+    // Dynamic Back button visibility
     try {
         new MutationObserver(() => {
             const active = document.querySelector('.screen.active');
-            if (active?.id === 'status-screen' || active?.id === 'profile-screen' || !els.checkoutDrawer.classList.contains('hidden')) {
-                tg.BackButton.show();
+            if (active?.id === 'status-screen' || active?.id === 'profile-screen') {
+                try { tg.BackButton.show(); } catch (e) { /* ignore */ }
             } else {
-                tg.BackButton.hide();
+                try { tg.BackButton.hide(); } catch (e) { /* ignore */ }
             }
-        }).observe(document.getElementById('main-content'), { childList: true, subtree: true, attributes: true });
+        }).observe(document.getElementById('app'), { childList: true, subtree: true, attributes: true });
     } catch (e) { /* ignore */ }
 }
 
@@ -318,6 +306,7 @@ async function loadUserStats() {
     }
 }
 
+/* -------- Catalog -------- */
 async function loadCatalog() {
     try {
         const response = await fetch(`${API_BASE}/api/catalog`);
@@ -339,7 +328,6 @@ function renderPackages() {
     let products = state.products.filter(p => !p.is_custom);
 
     if (state.tab === 'promo') {
-        // For demo: treat >= 3850 as promo, or use is_promo flag
         products = products.filter(p => p.uc_amount >= 3850);
     }
 
@@ -367,23 +355,14 @@ function createPackageCard(product) {
     if (product.uc_amount >= 3850) card.classList.add('promo');
     card.dataset.productId = product.id;
 
-    const isPopular = product.uc_amount >= 1800;
-
     const bonusUc = getBonusUc(product.uc_amount);
-    const hasBonus = bonusUc > 0;
 
-    // Golden UC coin SVG (bullion stack)
     const coinSvg = `
         <svg class="uc-coin-svg" viewBox="0 0 120 120" fill="none">
-            <!-- Outer glow -->
             <circle cx="60" cy="60" r="54" stroke="#F59E0B" stroke-width="1.5" opacity="0.3"/>
-            <!-- Main coin body -->
             <ellipse cx="60" cy="52" rx="42" ry="14" fill="url(#coinGrad)"/>
-            <!-- Top face -->
             <ellipse cx="60" cy="38" rx="40" ry="12" fill="url(#coinTopGrad)"/>
-            <!-- Edge highlight -->
             <path d="M20 52 Q60 28 100 52" stroke="#FFD700" stroke-width="1.5" fill="none" opacity="0.6"/>
-            <!-- UC text -->
             <text x="60" y="46" text-anchor="middle" font-size="18" font-weight="900" fill="#101812" font-family="system-ui, sans-serif">UC</text>
             <defs>
                 <linearGradient id="coinGrad" x1="0" y1="0" x2="0" y2="1">
@@ -455,13 +434,13 @@ function handlePackageGridClick(e) {
     const card = e.target.closest('.package-card');
     if (!card) return;
 
-    // Visual selection feedback
     document.querySelectorAll('.package-card').forEach(c => c.classList.remove('selected'));
     card.classList.add('selected');
 }
 
 function updateCustomPricePreview() {
-    if (!els.customPricePreview) return;
+    const priceEl = document.querySelector('#custom-price-preview .price-value');
+    if (!priceEl) return;
 
     const customProduct = state.products.find(p => p.is_custom);
     if (!customProduct) return;
@@ -469,10 +448,7 @@ function updateCustomPricePreview() {
     const pricePerUc = customProduct.price_uah / customProduct.uc_amount;
     const totalPrice = pricePerUc * state.customUcAmount * state.customQty;
 
-    const priceValueEl = els.customPricePreview.querySelector('.price-value');
-    if (priceValueEl) {
-        priceValueEl.textContent = formatPrice(totalPrice);
-    }
+    priceEl.textContent = formatPrice(totalPrice);
 }
 
 function addCustomToCart() {
@@ -498,7 +474,6 @@ function addCustomToCart() {
         addToCart(productData);
     }
 
-    // Reset custom input
     state.customUcAmount = 325;
     state.customQty = 1;
     if (els.customUcInput) els.customUcInput.value = 325;
@@ -525,15 +500,13 @@ function addToCart(productData) {
     showToast(`${productData.name} добавлен в корзину`, 'success');
     try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
 
-    // Auto-open checkout drawer
-    setTimeout(() => openCheckoutDrawer(), 300);
+    openCartScreen();
 }
 
 function removeFromCart(index) {
     state.cart.splice(index, 1);
     updateCartUI();
     updateCartBadge();
-    updateCheckoutCartUI();
 }
 
 function updateCartQuantity(index, delta) {
@@ -546,89 +519,53 @@ function updateCartQuantity(index, delta) {
     }
     item.quantity = newQty;
     updateCartUI();
-    updateCartBadge();
-    updateCheckoutCartUI();
 }
 
 function updateCartUI() {
-    // Only update floating cart badge
+    renderCartUI();
     updateCartBadge();
+    updateFloatingCartBar();
 }
 
 function updateCartBadge() {
-    const badge = document.getElementById('cart-badge');
-    const floatingCart = document.getElementById('floating-cart');
     const count = state.cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
-    if (badge) {
-        badge.textContent = count;
-        badge.style.display = count > 0 ? 'flex' : 'none';
+    if (els.headerCartBadge) {
+        els.headerCartBadge.textContent = count;
+        els.headerCartBadge.style.display = count > 0 ? 'flex' : 'none';
     }
-    if (floatingCart && count > 0) {
-        floatingCart.classList.remove('hidden');
-    }
-}
-
-function openCheckoutDrawer() {
-    if (els.checkoutDrawer) {
-        els.checkoutDrawer.classList.remove('hidden');
-        els.checkoutBackdrop.classList.remove('hidden');
-        goToCheckoutStep(1);
-        try { tg.HapticFeedback?.impactOccurred?.('light'); } catch (e) { /* ignore */ }
+    if (els.floatingCartBar && count > 0) {
+        els.floatingCartBar.classList.remove('hidden');
     }
 }
 
-function closeCheckoutDrawer() {
-    if (els.checkoutDrawer) {
-        els.checkoutDrawer.classList.add('hidden');
-        els.checkoutBackdrop.classList.add('hidden');
+function updateFloatingCartBar() {
+    if (!els.floatingCartBar) return;
+    const count = state.cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+    if (count > 0) {
+        els.floatingCartBar.classList.remove('hidden');
+        els.floatingCartBar.querySelector('.floating-cart-total')?.textContent = `${formatPrice(getCartTotal())} ₴`;
+    } else {
+        els.floatingCartBar.classList.add('hidden');
     }
 }
 
-function goToCheckoutStep(step) {
-    state.checkoutStep = step;
-
-    // Update step indicators
-    document.querySelectorAll('.step-indicator').forEach((indicator, index) => {
-        const stepNum = index + 1;
-        indicator.classList.remove('active', 'completed');
-        if (stepNum < step) indicator.classList.add('completed');
-        else if (stepNum === step) indicator.classList.add('active');
-    });
-
-    // Update step content
-    [els.step1, els.step2, els.step3, els.step4].forEach((el, index) => {
-        if (el) {
-            if (index + 1 === step) {
-                el.hidden = false;
-                el.classList.add('active');
-            } else {
-                el.hidden = true;
-                el.classList.remove('active');
-            }
-        }
-    });
-
-    // Update specific step content
-    if (step === 1) {
-        updateCheckoutCartUI();
-        const canProceed = state.cart.length > 0;
-        if (els.step1Next) els.step1Next.disabled = !canProceed;
-    } else if (step === 2) {
-        validatePubgId();
-    } else if (step === 3) {
-        updateCheckoutSummary();
-    } else if (step === 4) {
-        updateCheckoutSummary();
-        renderCheckoutPaymentMethods();
-    }
+function getCartTotal() {
+    return state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
 }
 
-function updateCheckoutCartUI() {
-    if (!els.checkoutCartItems) return;
+function openCartScreen() {
+    showScreen('cart-screen');
+    renderCartUI();
+    updateCartBadge();
+    updateFloatingCartBar();
+}
+
+function renderCartUI() {
+    if (!els.cartItems) return;
 
     if (state.cart.length === 0) {
-        els.checkoutCartItems.innerHTML = `
-            <div class="cart-empty-state">
+        els.cartItems.innerHTML = `
+            <div style="text-align: center; padding: var(--space-8) color: var(--text-muted);">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                     <circle cx="9" cy="21" r="1"></circle>
                     <circle cx="20" cy="21" r="1"></circle>
@@ -636,47 +573,53 @@ function updateCheckoutCartUI() {
                 </svg>
                 <p>Корзина пуста</p>
                 <span>Добавьте пакеты UC из каталога</span>
-            </div>
-        `;
+            </div>`;
         return;
     }
 
-    els.checkoutCartItems.innerHTML = '';
+    els.cartItems.innerHTML = '';
     state.cart.forEach((item, index) => {
         const itemTotal = item.price_uah * item.quantity;
         const el = document.createElement('div');
         el.className = 'cart-item';
         el.innerHTML = `
-            <div class="cart-item-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10" stroke="#10B981" stroke-width="2"/>
-                    <text x="12" y="16" text-anchor="middle" font-size="8" font-weight="bold" fill="#10B981">UC</text>
-                </svg>
+            <div class="cart-item-header">
+                <div class="cart-item-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10" stroke="#10B981" stroke-width="2"/>
+                        <text x="12" y="16" text-anchor="middle" font-size="8" font-weight="bold" fill="#10B981">UC</text>
+                    </svg>
+                </div>
+                <div class="cart-item-info">
+                    <div class="cart-item-name">${item.name}</div>
+                    <div class="cart-item-uc">${item.uc_amount} UC × ${item.quantity}</div>
+                </div>
             </div>
-            <div class="cart-item-info">
-                <div class="cart-item-name">${item.name}</div>
-                <div class="cart-item-uc">${item.uc_amount} UC × ${item.quantity}</div>
+            <div class="cart-item-price-row">
+                <div class="cart-item-unit">
+                    <span>цена:</span>
+                    <span class="cart-item-price">${formatPrice(itemTotal)} ₴</span>
+                </div>
+                <div class="cart-item-stepper">
+                    <button class="stepper-btn-sm stepper-decrease" data-index="${index}" data-action="decrease" aria-label="Уменьшить">−</button>
+                    <span class="stepper-value">${item.quantity}</span>
+                    <button class="stepper-btn-sm stepper-increase" data-index="${index}" data-action="increase" aria-label="Увеличить">+</button>
+                </div>
             </div>
-            <div class="cart-item-stepper">
-                <button class="stepper-btn stepper-decrease" data-index="${index}" data-action="decrease" aria-label="Уменьшить">−</button>
-                <span class="stepper-value">${item.quantity}</span>
-                <button class="stepper-btn stepper-increase" data-index="${index}" data-action="increase" aria-label="Увеличить">+</button>
-            </div>
-            <div class="cart-item-price">${formatPrice(itemTotal)} ₴</div>
             <button class="cart-item-remove" data-index="${index}" aria-label="Удалить">×</button>
         `;
-        els.checkoutCartItems.appendChild(el);
+        els.cartItems.appendChild(el);
     });
 
-    // Add event listeners
-    els.checkoutCartItems.querySelectorAll('.stepper-btn[data-index]').forEach(btn => {
+    els.cartItems.querySelectorAll('.stepper-btn-sm[data-index]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const index = parseInt(e.currentTarget.dataset.index, 10);
             const action = e.currentTarget.dataset.action;
             updateCartQuantity(index, action === 'increase' ? 1 : -1);
         });
     });
-    els.checkoutCartItems.querySelectorAll('.cart-item-remove').forEach(btn => {
+
+    els.cartItems.querySelectorAll('.cart-item-remove').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const index = parseInt(e.currentTarget.dataset.index, 10);
             removeFromCart(index);
@@ -684,53 +627,33 @@ function updateCheckoutCartUI() {
     });
 }
 
+/* -------- Cart screen: PUBG ID, promo, tips, total -------- */
 function validatePubgId() {
-    const value = els.checkoutPubgId?.value.trim() || '';
+    const value = els?.pubgIdInput?.value?.trim() || '';
     const isValid = /^\d{5,12}$/.test(value);
     state.pubgId = value;
 
     if (value === '') {
-        clearFieldError(els.checkoutPubgId);
-        if (els.checkoutPubgIdError) els.checkoutPubgIdError.textContent = '';
+        clearFieldError(els?.pubgIdInput);
+        if (els?.pubgError) els?.pubgError.textContent = '';
     } else if (!isValid) {
-        setFieldError(els.checkoutPubgId);
-        if (els.checkoutPubgIdError) els.checkoutPubgIdError.textContent = 'PUBG ID должен содержать 5–12 цифр';
+        setFieldError(els?.pubgIdInput);
+        if (els?.pubgError) els?.pubgError.textContent = 'PUBG ID должен содержать 5–12 цифр';
     } else {
-        setFieldSuccess(els.checkoutPubgId);
-        if (els.checkoutPubgIdError) els.checkoutPubgIdError.textContent = '';
+        setFieldSuccess(els?.pubgIdInput);
+        if (els?.pubgError) els?.pubgError.textContent = '';
     }
 
-    if (els.step2Next) els.step2Next.disabled = !isValid;
-    updateCheckoutSummary();
+    updateCartTotal();
     return isValid;
 }
 
-function validatePubgIdAndProceed() {
-    if (validatePubgId()) {
-        goToCheckoutStep(3);
-    }
-}
-
-function setFieldError(input) {
-    input?.classList.add('error');
-    input?.classList.remove('success');
-}
-
-function setFieldSuccess(input) {
-    input?.classList.add('success');
-    input?.classList.remove('error');
-}
-
-function clearFieldError(input) {
-    input?.classList.remove('error', 'success');
-}
-
 async function applyPromoCode() {
-    const code = els.checkoutPromoCode?.value.trim().toUpperCase();
+    const code = els?.promoCodeInput?.value?.trim().toUpperCase();
     if (!code) return;
 
-    els.checkoutApplyPromo.disabled = true;
-    els.checkoutApplyPromo.textContent = 'Проверка...';
+    state.promoCode = null;
+    state.promoDiscount = 0;
 
     try {
         const firstProductId = state.cart[0]?.product_id;
@@ -745,42 +668,36 @@ async function applyPromoCode() {
             const data = await response.json();
             state.promoCode = code;
             state.promoDiscount = data.discount_amount || 0;
-            els.checkoutPromoCode.classList.add('success');
-            els.checkoutPromoCode.classList.remove('error');
-            els.checkoutPromoSuccess.textContent = `Промокод применён! Скидка: ${formatPrice(data.discount_amount)} ₴`;
-            els.checkoutPromoError.textContent = '';
+            els.promoCodeInput.classList.add('success');
+            els.promoCodeInput.classList.remove('error');
+            if (els.promoSuccess) els.promoSuccess.textContent = `Промокод применён! Скидка: ${formatPrice(data.discount_amount)} ₴`;
+            if (els.promoError) els.promoError.textContent = '';
         } else {
             const error = await response.json();
             throw new Error(error.detail || 'Неверный промокод');
         }
     } catch (error) {
-        state.promoCode = null;
-        state.promoDiscount = 0;
-        els.checkoutPromoCode.classList.add('error');
-        els.checkoutPromoCode.classList.remove('success');
-        els.checkoutPromoError.textContent = error.message;
-        els.checkoutPromoSuccess.textContent = '';
-    } finally {
-        els.checkoutApplyPromo.disabled = false;
-        els.checkoutApplyPromo.textContent = 'Применить';
-        updateCheckoutSummary();
+        els.promoCodeInput.classList.add('error');
+        els.promoCodeInput.classList.remove('success');
+        if (els.promoError) els.promoError.textContent = error.message;
+        if (els.promoSuccess) els.promoSuccess.textContent = '';
     }
+
+    updateCartTotal();
 }
 
 function selectTipPercent(percent) {
     state.tipPercent = Math.max(0, Math.min(100, percent));
 
-    els.checkoutTipButtons.forEach(btn => {
+    document.querySelectorAll('.tip-btn').forEach(btn => {
         btn.classList.toggle('active', parseInt(btn.dataset.tip, 10) === state.tipPercent);
     });
-    if (els.checkoutTipCustom) {
-        els.checkoutTipCustom.value = state.tipPercent;
-    }
+    if (els.tipsInput) els.tipsInput.value = state.tipPercent;
 
-    updateCheckoutSummary();
+    updateCartTotal();
 }
 
-function updateCheckoutSummary() {
+function updateCartTotal() {
     if (!state.cart.length) return;
 
     const basePrice = state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
@@ -788,30 +705,32 @@ function updateCheckoutSummary() {
     const promoAmount = state.promoDiscount;
     const total = Math.max(0, basePrice + tipAmount - promoAmount);
 
-    if (els.summaryItemsCount) els.summaryItemsCount.textContent = `${state.cart.length} товар(ов)`;
-    if (els.summaryPubgValue) els.summaryPubgValue.textContent = state.pubgId || '—';
-    if (els.summaryBase) els.summaryBase.textContent = `${formatPrice(basePrice)} ₴`;
-    if (els.summaryTipPercent) els.summaryTipPercent.textContent = state.tipPercent;
-    if (els.summaryTip) els.summaryTip.textContent = `+${formatPrice(tipAmount)} ₴`;
+    if (els.cartTotalValue) els.cartTotalValue.textContent = `${formatPrice(total)} ₴`;
+}
 
-    if (state.promoCode && promoAmount > 0) {
-        if (els.summaryPromoCode) els.summaryPromoCode.textContent = `(${state.promoCode})`;
-        if (els.summaryPromoDiscount) els.summaryPromoDiscount.textContent = `-${formatPrice(promoAmount)} ₴`;
-        if (els.summaryPromoRow) els.summaryPromoRow.classList.remove('hidden');
-    } else {
-        if (els.summaryPromoRow) els.summaryPromoRow.classList.add('hidden');
+/* -------- Payment modal -------- */
+function openPaymentModal() {
+    if (!state.cart.length || !state.pubgId || !/^\d{5,12}$/.test(state.pubgId)) {
+        showToast('Укажите корректный PUBG ID', 'error');
+        return;
     }
 
-    if (els.summaryTotal) els.summaryTotal.textContent = `${formatPrice(total)} ₴`;
+    state.selectedPaymentProvider = null;
+    renderCheckoutPaymentMethods();
+    updateCartTotal();
 
-    const isValid = /^\d{5,12}$/.test(state.pubgId);
-    if (els.step4Pay) els.step4Pay.disabled = !isValid || state.cart.length === 0 || !state.selectedPaymentProvider;
+    els.paymentModal.classList.remove('hidden');
+    els.paymentBackdrop.classList.remove('hidden');
+}
+
+function closePaymentModal() {
+    els.paymentModal.classList.add('hidden');
+    els.paymentBackdrop.classList.add('hidden');
 }
 
 async function renderCheckoutPaymentMethods() {
-    if (!els.checkoutPaymentMethods || !state.orderData) return;
-
-    const amount = state.orderData.total_amount;
+    const methodsContainer = els.paymentMethods;
+    const amount = getCartTotal();
 
     let methods = [];
     try {
@@ -832,7 +751,7 @@ async function renderCheckoutPaymentMethods() {
         ];
     }
 
-    els.checkoutPaymentMethods.innerHTML = methods.map(method => `
+    methodsContainer.innerHTML = methods.map(method => `
         <button class="payment-method-btn${method.recommended ? ' recommended' : ''}" data-provider="${method.id}">
             ${method.recommended ? '<span class="payment-method-recommended">Рекомендуем</span>' : ''}
             <div class="payment-method-icon">${method.icon}</div>
@@ -844,20 +763,20 @@ async function renderCheckoutPaymentMethods() {
         </button>
     `).join('');
 
-    els.checkoutPaymentMethods.querySelectorAll('.payment-method-btn').forEach(btn => {
+    methodsContainer.querySelectorAll('.payment-method-btn').forEach(btn => {
         btn.addEventListener('click', () => selectPaymentMethod(btn.dataset.provider));
     });
 }
 
 function selectPaymentMethod(provider) {
     state.selectedPaymentProvider = provider;
-    els.checkoutPaymentMethods?.querySelectorAll('.payment-method-btn').forEach(btn => {
+    document.querySelectorAll('.payment-method-btn').forEach(btn => {
         btn.classList.toggle('selected', btn.dataset.provider === provider);
     });
-    updateCheckoutSummary();
 }
 
-async function processPayment() {
+/* -------- Create order & payment -------- */
+async function createOrderAndPay() {
     if (!state.cart.length || !state.pubgId || !state.selectedPaymentProvider) {
         showToast('Заполните все поля', 'error');
         return;
@@ -876,19 +795,10 @@ async function processPayment() {
         quantity: state.cart.reduce((sum, item) => sum + item.uc_amount * item.quantity, 0),
         tip: Math.round(basePrice * (state.tipPercent / 100) * 100) / 100,
         promo_code: state.promoCode,
-        email: els.checkoutEmail?.value.trim() || null,
+        email: null,
         user_id: getUserId(),
         items: items,
     };
-
-    els.step4Pay.disabled = true;
-    els.step4Pay.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="spinning">
-            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
-            <path d="M12 2a10 10 0 0 1 10 10" stroke-opacity="1"></path>
-        </svg>
-        Создание заказа...
-    `;
 
     try {
         const response = await fetch(`${API_BASE}/api/orders`, {
@@ -912,14 +822,6 @@ async function processPayment() {
         await createPaymentForOrder(order.id, state.selectedPaymentProvider);
     } catch (error) {
         showToast(error.message, 'error');
-    } finally {
-        els.step4Pay.disabled = false;
-        els.step4Pay.innerHTML = `
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            </svg>
-            Оплатить
-        `;
     }
 }
 
@@ -946,19 +848,20 @@ async function createPaymentForOrder(orderId, provider) {
         state.orderData.payment_id = payment.payment_id;
         state.orderData.payment_provider = provider;
 
-        closeCheckoutDrawer();
+        closePaymentModal();
         showStatusScreen(orderId);
     } catch (error) {
         showToast(error.message, 'error');
     }
 }
 
+/* -------- Order status screen -------- */
 function showStatusScreen(orderId) {
     showScreen('status-screen');
 
     if (state.orderData) {
         els.detailOrderId.textContent = `#${state.orderData.id}`;
-        els.detailIdValue.textContent = state.pubgId;
+        els.detailPubg.textContent = state.pubgId;
         els.detailUc.textContent = `${state.orderData.quantity} UC`;
         els.detailAmount.textContent = `${formatPrice(state.orderData.total_amount)} ₴`;
         els.detailProvider.textContent = state.orderData.payment_provider?.toUpperCase() || '—';
@@ -989,13 +892,14 @@ function updateStatusUI(status) {
 
     els.statusTitle.textContent = config.title;
     els.statusDescription.textContent = config.desc;
+
     if (els.payBtn) els.payBtn.style.display = config.showPayBtn ? 'flex' : 'none';
 
     const statuses = ['pending', 'paid', 'delivering', 'delivered'];
     const currentIndex = statuses.indexOf(status);
 
     statuses.forEach((s, i) => {
-        const stepEl = els.progressTracker?.querySelector(`.progress-step[data-step="${i + 1}"]`);
+        const stepEl = document.querySelector(`.progress-step[data-step="${i + 1}"]`);
         if (!stepEl) return;
         stepEl.classList.remove('active', 'completed');
         if (i < currentIndex) stepEl.classList.add('completed');
@@ -1037,6 +941,7 @@ function startStatusPolling(orderId) {
     }, 5000);
 }
 
+/* -------- Profile screen -------- */
 async function showProfileScreen() {
     showScreen('profile-screen');
     await loadProfileData();
@@ -1045,8 +950,8 @@ async function showProfileScreen() {
 async function loadProfileData() {
     const userId = getUserId();
     if (!userId) {
-        els.profileName.textContent = 'Не авторизован';
-        els.profileId.textContent = 'ID: —';
+        if (els.profileName) els.profileName.textContent = 'Не авторизован';
+        if (els.profileId) els.profileId.textContent = 'ID: —';
         return;
     }
 
@@ -1056,22 +961,22 @@ async function loadProfileData() {
         const userResponse = await fetch(`${baseUrl}/api/users/${userId}`);
         if (userResponse.ok) {
             const user = await userResponse.json();
-            els.profileName.textContent = user.first_name || user.username || 'Игрок';
-            els.profileId.textContent = `ID: ${userId}`;
+            if (els.profileName) els.profileName.textContent = user.first_name || user.username || 'Игрок';
+            if (els.profileId) els.profileId.textContent = `ID: ${userId}`;
         } else {
-            els.profileName.textContent = 'Игрок';
-            els.profileId.textContent = `ID: ${userId}`;
+            if (els.profileName) els.profileName.textContent = 'Игрок';
+            if (els.profileId) els.profileId.textContent = `ID: ${userId}`;
         }
 
         const botUsername = 'vendetta_uc_bot';
         const referralLink = `https://t.me/${botUsername}?startapp=ref_${userId}`;
-        els.referralLink.value = referralLink;
+        if (els.referralLink) els.referralLink.value = referralLink;
 
         await loadOrderHistory(userId);
     } catch (error) {
         console.error('Profile load error:', error);
-        els.profileName.textContent = 'Ошибка загрузки';
-        els.profileId.textContent = `ID: ${userId}`;
+        if (els.profileName) els.profileName.textContent = 'Ошибка загрузки';
+        if (els.profileId) els.profileId.textContent = `ID: ${userId}`;
     }
 }
 
@@ -1081,47 +986,48 @@ async function loadOrderHistory(userId) {
         const response = await fetch(`${baseUrl}/api/orders/user/${userId}`);
 
         if (!response.ok) {
-            els.orderHistory.innerHTML = '<div class="loading" style="text-align:center; padding: 40px;">Не удалось загрузить заказы</div>';
+            if (els.orderHistory) els.orderHistory.innerHTML = '<div style="text-align:center; padding: 40px;">Не удалось загрузить заказы</div>';
             return;
         }
 
         const orders = await response.json();
 
         if (!orders.length) {
-            els.orderHistory.innerHTML = '<div class="loading" style="text-align:center; padding: 40px;">Заказов пока нет</div>';
+            if (els.orderHistory) els.orderHistory.innerHTML = '<div style="text-align:center; padding: 40px;">Заказов пока нет</div>';
             return;
         }
 
-        els.orderHistory.innerHTML = orders.slice(0, 20).map(order => {
-            const statusLabels = {
-                'pending': 'Ожидание',
-                'paid': 'Оплачен',
-                'delivering': 'Выдача',
-                'delivered': 'Выдан',
-                'failed': 'Ошибка',
-                'cancelled': 'Отменён'
-            };
-            return `
-                <div class="order-history-item">
-                    <div class="order-history-icon">🎮</div>
-                    <div class="order-history-info">
-                        <div class="order-history-top">
-                            <div class="order-history-id">Заказ #${order.id}</div>
-                            <span class="order-history-status ${order.status}">${statusLabels[order.status] || order.status}</span>
-                        </div>
-                        <div class="order-history-bottom">
-                            <span class="order-history-uc">${order.quantity} UC</span>
-                            <span class="order-history-amount">${order.total_amount.toFixed(2)} ₴</span>
-                            <span class="order-history-date">${new Date(order.created_at).toLocaleDateString('ru-RU')}</span>
+        if (els.orderHistory) {
+            els.orderHistory.innerHTML = orders.slice(0, 20).map(order => {
+                const statusLabels = {
+                    'pending': 'Ожидание',
+                    'paid': 'Оплачен',
+                    'delivering': 'Выдача',
+                    'delivered': 'Выдан',
+                    'failed': 'Ошибка',
+                    'cancelled': 'Отменён'
+                };
+                return `
+                    <div class="order-history-item">
+                        <div class="order-history-icon">🎮</div>
+                        <div class="order-history-info">
+                            <div class="order-history-top">
+                                <div class="order-history-id">Заказ #${order.id}</div>
+                                <span class="order-history-status ${order.status}">${statusLabels[order.status] || order.status}</span>
+                            </div>
+                            <div class="order-history-bottom">
+                                <span class="order-history-uc">${order.quantity} UC</span>
+                                <span class="order-history-amount">${(order.total_amount || 0).toFixed(2)} ₴</span>
+                                <span class="order-history-date">${new Date(order.created_at).toLocaleDateString('ru-RU')}</span>
+                            </div>
                         </div>
                     </div>
-                </div>
-            `;
-        }).join('');
-
+                `;
+            }).join('');
+        }
     } catch (error) {
         console.error('Order history load error:', error);
-        els.orderHistory.innerHTML = '<div class="loading" style="text-align:center; padding: 40px;">Ошибка загрузки</div>';
+        if (els.orderHistory) els.orderHistory.innerHTML = '<div style="text-align:center; padding: 40px;">Ошибка загрузки</div>';
     }
 }
 
@@ -1136,73 +1042,7 @@ function copyReferralLink() {
     });
 }
 
-function getUserId() {
-    try {
-        return tg.initDataUnsafe?.user?.id || null;
-    } catch (e) {
-        return null;
-    }
-}
-
-function showScreen(screenId) {
-    document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
-    const target = document.getElementById(screenId);
-    if (target) target.classList.add('active');
-
-    const screenMap = {
-        'catalog-screen': 'catalog',
-        'profile-screen': 'profile',
-        'status-screen': 'catalog',
-    };
-}
-
-function copyOrderId() {
-    if (!state.currentOrderId) return;
-    navigator.clipboard.writeText(`#${state.currentOrderId}`).then(() => {
-        showToast('ID заказа скопирован', 'success');
-    }).catch(() => showToast('Не удалось скопировать', 'error'));
-}
-
-function showToast(message, type = 'info') {
-    const container = document.getElementById('toast-container');
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-
-    const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
-
-    toast.innerHTML = `
-        <span class="toast-icon">${icons[type]}</span>
-        <span class="toast-message">${message}</span>
-        <button class="toast-close" onclick="this.parentElement.remove()">×</button>
-    `;
-
-    container.appendChild(toast);
-    setTimeout(() => {
-        toast.classList.add('removing');
-        setTimeout(() => toast.remove(), 300);
-    }, 4000);
-}
-
-function renderDemoCatalog() {
-    state.products = [
-        { id: 1, uc_amount: 325, name: '325 UC', description: '300 + 25 UC бонус', price_uah: 230, cost_uah: 170, profit_uah: 60, is_custom: false },
-        { id: 2, uc_amount: 660, name: '660 UC', description: '600 + 60 UC бонус', price_uah: 460, cost_uah: 340, profit_uah: 120, is_custom: false },
-        { id: 3, uc_amount: 1800, name: '1800 UC', description: '1500 + 300 UC бонус', price_uah: 1150, cost_uah: 850, profit_uah: 300, is_custom: false },
-        { id: 4, uc_amount: 3850, name: '3850 UC', description: '3000 + 850 UC бонус', price_uah: 2300, cost_uah: 1700, profit_uah: 600, is_custom: false },
-        { id: 5, uc_amount: 8100, name: '8100 UC', description: '6000 + 2100 UC бонус', price_uah: 4600, cost_uah: 3400, profit_uah: 1200, is_custom: false },
-        { id: 6, uc_amount: 16200, name: '16200 UC', description: '12000 + 4200 UC бонус', price_uah: 9200, cost_uah: 6800, profit_uah: 2400, is_custom: false },
-        { id: 7, uc_amount: 24300, name: '24300 UC', description: '18000 + 6300 UC бонус', price_uah: 13800, cost_uah: 10200, profit_uah: 3600, is_custom: false },
-        { id: 8, uc_amount: 32400, name: '32400 UC', description: '24000 + 8400 UC бонус', price_uah: 18400, cost_uah: 13600, profit_uah: 4800, is_custom: false },
-        { id: 9, uc_amount: 40500, name: '40500 UC', description: '30000 + 10500 UC бонус', price_uah: 23000, cost_uah: 17000, profit_uah: 6000, is_custom: false },
-        { id: 10, uc_amount: 81000, name: '81000 UC', description: '60000 + 21000 UC бонус', price_uah: 46000, cost_uah: 34000, profit_uah: 12000, is_custom: false },
-        { id: 11, uc_amount: 1000, name: 'Своё количество', description: 'Введите нужное количество UC (от 325 до 81000)', price_uah: 500, cost_uah: 375, profit_uah: 125, is_custom: true, min_uc: 325, max_uc: 81000 },
-    ];
-    renderPackages();
-    updateCustomPricePreview();
-    showToast('Демо-режим: тестовые цены', 'warning');
-}
-
-// PWA Installation
+/* -------- PWA Installation -------- */
 function checkPwaInstall() {
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
@@ -1230,14 +1070,35 @@ function promptPwaInstall() {
     }
 }
 
+// Toast
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+
+    const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+
+    toast.innerHTML = `
+        <span class="toast-icon">${icons[type]}</span>
+        <span class="toast-message">${message}</span>
+        <button class="toast-close" onclick="this.parentElement.remove()">×</button>
+    `;
+
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.classList.add('removing');
+        setTimeout(() => toast.remove(), 300);
+    }, 4000);
+}
+
+window.showToast = window.showToast || showToast;
+
 const style = document.createElement('style');
 style.textContent = `
-    @keyframes spin {
-        to { transform: rotate(360deg); }
-    }
-    .spinning {
-        animation: spin 0.8s linear infinite;
-    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning { animation: spin 0.8s linear infinite; }
 `;
 document.head.appendChild(style);
 
