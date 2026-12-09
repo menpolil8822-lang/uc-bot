@@ -543,7 +543,8 @@ function updateFloatingCartBar() {
     const count = state.cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
     if (count > 0) {
         els.floatingCartBar.classList.remove('hidden');
-        els.floatingCartBar.querySelector('.floating-cart-total')?.textContent = `${formatPrice(getCartTotal())} ₴`;
+        const totalEl = els.floatingCartBar.querySelector('.floating-cart-total');
+        if (totalEl) totalEl.textContent = `${formatPrice(getCartTotal())} ₴`;
     } else {
         els.floatingCartBar.classList.add('hidden');
     }
