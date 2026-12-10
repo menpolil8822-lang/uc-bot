@@ -223,15 +223,21 @@ async def callback_show_help(callback: CallbackQuery):
 @dp.callback_query(F.data == "my_orders")
 async def callback_my_orders(callback: CallbackQuery):
     """Handle 'My Orders' button - fetch user's orders from API."""
-    await callback.answer("Загружаю ваши заказы...")
+    await callback.answer("Загружаю заказы...")
 
     user_id = callback.from_user.id
     base_url = bot_settings.MINI_APP_URL.replace('/app', '')
 
+    # Restrict "Мои заказы" to admins only
+    if str(callback.from_user.id) != bot_settings.ADMIN_CHAT_ID:
+        await callback.answer("❌ Только для администратора", show_alert=True)
+        return
+
     try:
-        # Remove X-Admin-Secret header - not needed for user orders
+        # Admin header needed for user orders endpoint (the API may require it)
         response = await http_client.get(
-            f"{base_url}/api/orders/user/{user_id}"
+            f"{base_url}/api/orders/user/{user_id}",
+            headers={"X-Admin-Secret": bot_settings.ADMIN_WEBHOOK_SECRET}
         )
 
         if response.status_code == 404:

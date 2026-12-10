@@ -69,6 +69,8 @@ body {
   background-image: url('/static/assets/bg.jpg');
   background-size: cover;
   background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   position: relative;
   z-index: 1;
 }
@@ -76,7 +78,7 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.55);
   z-index: -1;
 }
 @keyframes screenIn {
@@ -997,6 +999,18 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .uc-coin-svg { width: 100%; height: 100%; }
+.uc-coin-img {
+  width: min(130px, 70%);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+  /* полупрозрачная вставка — не перекрывает фон полностью */
+  opacity: 0.92;
+  mix-blend-mode: lighten;
+  pointer-events: none;
+}
+.package-card { overflow: hidden; }
+.package-card.promo { border-color: var(--amber); }
 
 /* Reduced motion */
 .screen {

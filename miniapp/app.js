@@ -181,6 +181,14 @@ function setupEventListeners() {
         });
     }
 
+    // Floating cart bar — open cart screen
+    if (els.floatingCartBar) {
+        els.floatingCartBar.addEventListener('click', () => {
+            if (state.cart.length === 0) return;
+            openCartScreen();
+        });
+    }
+
     // Screen back buttons
     if (els.cartBackBtn) {
         els.cartBackBtn.addEventListener('click', () => showScreen('catalog-screen'));
@@ -446,6 +454,19 @@ function setFieldSuccess(el) {
     el.classList.remove('field-error');
 }
 
+function getUcCoinImg(product) {
+    const imgMap = {
+        325: 'assets/uc-325.png',
+        660: 'assets/uc-660.webp',
+        1800: 'assets/uc-1800.webp',
+        3850: 'assets/uc-3850.webp',
+        8100: 'assets/uc-8100.webp',
+    };
+    const path = imgMap[product.uc_amount];
+    if (!path) return '';
+    return `<img class="uc-coin-img" src="${path}" alt="${product.uc_amount} UC" width="120" height="120">`;
+}
+
 function createPackageCard(product) {
     const card = document.createElement('div');
     card.className = 'package-card';
@@ -454,34 +475,11 @@ function createPackageCard(product) {
 
     const bonusUc = getBonusUc(product.uc_amount);
 
-    const coinSvg = `
-        <svg class="uc-coin-svg" viewBox="0 0 120 120" fill="none">
-            <circle cx="60" cy="60" r="54" stroke="#F59E0B" stroke-width="1.5" opacity="0.3"/>
-            <ellipse cx="60" cy="52" rx="42" ry="14" fill="url(#coinGrad)"/>
-            <ellipse cx="60" cy="38" rx="40" ry="12" fill="url(#coinTopGrad)"/>
-            <path d="M20 52 Q60 28 100 52" stroke="#FFD700" stroke-width="1.5" fill="none" opacity="0.6"/>
-            <text x="60" y="46" text-anchor="middle" font-size="18" font-weight="900" fill="#101812" font-family="system-ui, sans-serif">UC</text>
-            <defs>
-                <linearGradient id="coinGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#FFD700"/>
-                    <stop offset="30%" stop-color="#F59E0B"/>
-                    <stop offset="70%" stop-color="#B45309"/>
-                    <stop offset="100%" stop-color="#78350F"/>
-                </linearGradient>
-                <linearGradient id="coinTopGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#FFF8DC"/>
-                    <stop offset="50%" stop-color="#FFD700"/>
-                    <stop offset="100%" stop-color="#F59E0B"/>
-                </linearGradient>
-            </defs>
-        </svg>
-    `;
-
     const cartQty = getCartQty(product.id);
     const hasInCart = cartQty > 0;
 
     card.innerHTML = `
-        ${coinSvg}
+        ${getUcCoinImg(product)}
         <div class="package-name">${product.name || `${product.uc_amount} UC`}</div>
         <div class="package-price">${formatPrice(product.price_uah)} ₴</div>
         <button class="btn btn-primary package-select-btn${hasInCart ? ' hidden' : ''}" data-product-id="${product.id}" data-name="${product.name || `${product.uc_amount} UC`}" data-price="${product.price_uah}" data-uc="${product.uc_amount}" data-custom="false" data-cost="${product.cost_uah || 0}" data-profit="${product.profit_uah || 0}">
@@ -888,8 +886,16 @@ function updateCartTotal() {
 
 /* -------- Payment modal -------- */
 function openPaymentModal() {
-    if (!state.cart.length || !state.pubgId || !/^\d{5,12}$/.test(state.pubgId)) {
-        showToast('Укажите корректный PUBG ID', 'error');
+    if (!state.cart.length) {
+        showToast('Корзина пуста', 'error');
+        return;
+    }
+    if (!state.pubgId) {
+        showToast('Укажите PUBG ID', 'error');
+        return;
+    }
+    if (!/^\d{5,12}$/.test(state.pubgId)) {
+        showToast('PUBG ID должен содержать 5–12 цифр', 'error');
         return;
     }
 
@@ -958,8 +964,20 @@ function selectPaymentMethod(provider) {
 
 /* -------- Create order & payment -------- */
 async function createOrderAndPay() {
-    if (!state.cart.length || !state.pubgId || !state.selectedPaymentProvider) {
-        showToast('Заполните все поля', 'error');
+    if (!state.cart.length) {
+        showToast('Корзина пуста', 'error');
+        return;
+    }
+    if (!state.pubgId) {
+        showToast('Укажите PUBG ID', 'error');
+        return;
+    }
+    if (!/^\d{5,12}$/.test(state.pubgId)) {
+        showToast('PUBG ID должен содержать 5–12 цифр', 'error');
+        return;
+    }
+    if (!state.selectedPaymentProvider) {
+        showToast('Выберите способ оплаты', 'error');
         return;
     }
 
