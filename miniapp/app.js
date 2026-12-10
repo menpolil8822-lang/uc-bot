@@ -54,12 +54,18 @@ function cacheElements() {
     els.packagesGrid = document.getElementById('packages-grid');
     els.customUcInput = document.getElementById('custom-uc-input');
     els.customPricePreview = document.getElementById('custom-price-preview');
+    els.customAddBtn = document.getElementById('custom-add-btn');
     els.catalogSearch = document.getElementById('catalog-search');
 
     // Header
     els.headerCartBadge = document.getElementById('header-cart-badge');
     els.headerCartBtn = document.getElementById('header-cart');
     els.headerBackBtn = document.getElementById('header-back');
+
+    // Screen back buttons
+    els.cartBackBtn = document.getElementById('cart-back');
+    els.statusBackBtn = document.getElementById('status-back');
+    els.profileBackBtn = document.getElementById('profile-back');
 
     // Cart screen
     els.cartItems = document.getElementById('cart-items');
@@ -83,6 +89,7 @@ function cacheElements() {
     els.paymentBackdrop = document.getElementById('payment-backdrop');
     els.paymentClose = document.getElementById('payment-close');
     els.paymentMethods = document.getElementById('payment-methods');
+    els.paymentBuyBtn = document.getElementById('payment-buy-btn');
 
     // Status screen
     els.statusIcon = document.getElementById('status-icon');
@@ -104,9 +111,16 @@ function cacheElements() {
     els.copyReferralBtn = document.getElementById('copy-referral-btn');
     els.referralCount = document.getElementById('referral-count');
     els.referralEarnings = document.getElementById('referral-earnings');
+    els.ordersCount = document.getElementById('orders-count');
+    els.spentTotal = document.getElementById('spent-total');
+    els.profileFirstPurchase = document.getElementById('profile-first-purchase');
     els.orderHistory = document.getElementById('order-history');
     els.refreshHistoryBtn = document.getElementById('refresh-history');
     els.pwaInstallBtnProfile = document.getElementById('pwa-install-btn-profile');
+
+    // Bottom navigation
+    els.bottomNav = document.getElementById('bottom-nav');
+    els.navItems = document.querySelectorAll('.nav-item');
 }
 
 function setupEventListeners() {
@@ -138,6 +152,11 @@ function setupEventListeners() {
         });
     }
 
+    // Custom add to cart button
+    if (els.customAddBtn) {
+        els.customAddBtn.addEventListener('click', addCustomToCart);
+    }
+
     // Package cards — event delegation
     if (els.packagesGrid) {
         els.packagesGrid.addEventListener('click', (e) => handlePackageGridClick(e));
@@ -161,6 +180,17 @@ function setupEventListeners() {
             if (state.cart.length === 0) return;
             openCartScreen();
         });
+    }
+
+    // Screen back buttons
+    if (els.cartBackBtn) {
+        els.cartBackBtn.addEventListener('click', () => showScreen('catalog-screen'));
+    }
+    if (els.statusBackBtn) {
+        els.statusBackBtn.addEventListener('click', () => showScreen('catalog-screen'));
+    }
+    if (els.profileBackBtn) {
+        els.profileBackBtn.addEventListener('click', () => showScreen('catalog-screen'));
     }
 
     // Cart screen — toggle payment mode
@@ -199,6 +229,9 @@ function setupEventListeners() {
     // Payment modal
     if (els.paymentBackdrop) els.paymentBackdrop.addEventListener('click', closePaymentModal);
     if (els.paymentClose) els.paymentClose.addEventListener('click', closePaymentModal);
+    if (els.paymentBuyBtn) {
+        els.paymentBuyBtn.addEventListener('click', createOrderAndPay);
+    }
 
     // Profile
     if (els.copyReferralBtn) {
@@ -210,6 +243,17 @@ function setupEventListeners() {
     if (els.pwaInstallBtnProfile) {
         els.pwaInstallBtnProfile.addEventListener('click', promptPwaInstall);
     }
+
+    // Bottom navigation
+    els.navItems.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const screenId = btn.dataset.screen;
+            if (screenId) {
+                showScreen(screenId);
+                els.navItems.forEach(b => b.classList.toggle('active', b === btn));
+            }
+        });
+    });
 
     // Telegram Back button
     try {
@@ -303,10 +347,20 @@ async function loadUserStats() {
         if (!response.ok) return;
 
         const orders = await response.json();
-        state.userStats.orders = orders.filter(o => o.status === 'delivered').length;
-        state.userStats.uc_sold = orders.reduce((sum, o) => sum + (o.quantity || 0), 0);
-        state.userStats.referrals = orders.filter(o => o.status === 'delivered').length;
-        state.userStats.referral_uc = orders.reduce((sum, o) => sum + (o.profit_amount || 0), 0);
+        const deliveredOrders = orders.filter(o => o.status === 'delivered');
+        state.userStats.orders = deliveredOrders.length;
+        state.userStats.uc_sold = deliveredOrders.reduce((sum, o) => sum + (o.quantity || 0), 0);
+        state.userStats.referrals = deliveredOrders.length;
+        state.userStats.referral_uc = deliveredOrders.reduce((sum, o) => sum + (o.profit_amount || 0), 0);
+        state.userStats.totalSpent = deliveredOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
+
+        // Find first purchase date
+        if (deliveredOrders.length > 0) {
+            const firstOrder = deliveredOrders.reduce((a, b) =>
+                new Date(a.created_at) < new Date(b.created_at) ? a : b
+            );
+            state.userStats.firstPurchase = new Date(firstOrder.created_at).toLocaleDateString('ru-RU');
+        }
     } catch (e) {
         console.warn('Failed to load user stats:', e);
     }
@@ -818,6 +872,9 @@ function selectPaymentMethod(provider) {
     document.querySelectorAll('.payment-method-btn').forEach(btn => {
         btn.classList.toggle('selected', btn.dataset.provider === provider);
     });
+    if (els.paymentBuyBtn) {
+        els.paymentBuyBtn.disabled = false;
+    }
 }
 
 /* -------- Create order & payment -------- */
@@ -1016,6 +1073,15 @@ async function loadProfileData() {
         const botUsername = 'vendetta_uc_bot';
         const referralLink = `https://t.me/${botUsername}?startapp=ref_${userId}`;
         if (els.referralLink) els.referralLink.value = referralLink;
+
+        // Populate profile stats
+        if (els.ordersCount) els.ordersCount.textContent = state.userStats.orders;
+        if (els.spentTotal) els.spentTotal.textContent = `${state.userStats.totalSpent || 0} ₴`;
+        if (els.referralCount) els.referralCount.textContent = state.userStats.referrals;
+        if (els.referralEarnings) els.referralEarnings.textContent = state.userStats.referral_uc;
+        if (els.profileFirstPurchase && state.userStats.firstPurchase) {
+            els.profileFirstPurchase.textContent = `Дата первой покупки: ${state.userStats.firstPurchase}`;
+        }
 
         await loadOrderHistory(userId);
     } catch (error) {
