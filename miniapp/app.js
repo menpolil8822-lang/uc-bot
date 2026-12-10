@@ -461,11 +461,11 @@ function getUcCoinImg(product) {
         1800: '/static/assets/uc-1800.webp',
         3850: '/static/assets/uc-3850.webp',
         8100: '/static/assets/uc-8100.webp',
-        16200: '/static/assets/uc-16200.webp',
-        24300: '/static/assets/uc-24300.webp',
+        16200: '/static/assets/uc-16200.png',
+        24300: '/static/assets/uc-24300.png',
         32400: '/static/assets/uc-32400.png',
-        40500: '/static/assets/uc-40500.webp',
-        81000: '/static/assets/uc-81000.webp',
+        40500: '/static/assets/uc-40500.png',
+        81000: '/static/assets/uc-81000.png',
     };
     const path = imgMap[product.uc_amount];
     if (!path) return '';
