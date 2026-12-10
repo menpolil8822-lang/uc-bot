@@ -136,6 +136,31 @@ async def get_user(user_id: int, db: AsyncSession = Depends(get_db)):
     }
 
 
+# Lookup PUBG player nickname by ID (from existing orders of this user)
+@app.get("/api/users/lookup")
+async def lookup_pubg_nickname(pubg_id: str, db: AsyncSession = Depends(get_db)):
+    """Find a known nickname for a PUBG ID from orders."""
+    from backend.models import Order, User
+    from sqlalchemy import select, desc
+
+    result = await db.execute(
+        select(Order)
+        .where(Order.pubg_id == pubg_id)
+        .order_by(desc(Order.created_at))
+        .limit(1)
+    )
+    order = result.scalar_one_or_none()
+
+    nickname = None
+    if order and order.user_id:
+        user_result = await db.execute(select(User).where(User.id == order.user_id))
+        user = user_result.scalar_one_or_none()
+        if user:
+            nickname = user.first_name or user.username
+
+    return {"nickname": nickname or pubg_id}
+
+
 # Catalog
 @app.get("/api/catalog", response_model=List[ProductResponse])
 async def get_catalog(db: AsyncSession = Depends(get_db)):

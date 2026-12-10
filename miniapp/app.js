@@ -106,11 +106,10 @@ function cacheElements() {
 
     // Profile screen
     els.profileName = document.getElementById('profile-name');
-    els.profileId = document.getElementById('profile-id');
     els.referralLink = document.getElementById('referral-link');
     els.copyReferralBtn = document.getElementById('copy-referral-btn');
+    els.referralBalls = document.getElementById('referral-balls');
     els.referralCount = document.getElementById('referral-count');
-    els.referralEarnings = document.getElementById('referral-earnings');
     els.ordersCount = document.getElementById('orders-count');
     els.spentTotal = document.getElementById('spent-total');
     els.profileFirstPurchase = document.getElementById('profile-first-purchase');
@@ -478,29 +477,49 @@ function createPackageCard(product) {
         </svg>
     `;
 
+    const cartQty = getCartQty(product.id);
+    const hasInCart = cartQty > 0;
+
     card.innerHTML = `
         ${coinSvg}
         <div class="package-name">${product.name || `${product.uc_amount} UC`}</div>
         <div class="package-price">${formatPrice(product.price_uah)} ₴</div>
-        <button class="btn btn-primary package-select-btn" data-product-id="${product.id}" data-name="${product.name || `${product.uc_amount} UC`}" data-price="${product.price_uah}" data-uc="${product.uc_amount}" data-custom="false" data-cost="${product.cost_uah || 0}" data-profit="${product.profit_uah || 0}">
+        <button class="btn btn-primary package-select-btn${hasInCart ? ' hidden' : ''}" data-product-id="${product.id}" data-name="${product.name || `${product.uc_amount} UC`}" data-price="${product.price_uah}" data-uc="${product.uc_amount}" data-custom="false" data-cost="${product.cost_uah || 0}" data-profit="${product.profit_uah || 0}">
             Выбрать
         </button>
+        <div class="card-stepper${hasInCart ? ' visible' : ''}">
+            <button class="stepper-btn-sm card-stepper-dec" data-product-id="${product.id}" aria-label="Уменьшить">−</button>
+            <span class="stepper-value card-stepper-value">${cartQty || 1}</span>
+            <button class="stepper-btn-sm card-stepper-inc" data-product-id="${product.id}" aria-label="Увеличить">+</button>
+        </div>
     `;
 
     const addBtn = card.querySelector('.package-select-btn');
     addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const btn = e.currentTarget;
         const productData = {
-            product_id: parseInt(btn.dataset.productId, 10),
-            name: btn.dataset.name,
-            price_uah: parseFloat(btn.dataset.price),
-            uc_amount: parseInt(btn.dataset.uc, 10),
-            is_custom: btn.dataset.custom === 'true',
-            cost_uah: parseFloat(btn.dataset.cost || 0),
-            profit_uah: parseFloat(btn.dataset.profit || 0),
+            product_id: parseInt(addBtn.dataset.productId, 10),
+            name: addBtn.dataset.name,
+            price_uah: parseFloat(addBtn.dataset.price),
+            uc_amount: parseInt(addBtn.dataset.uc, 10),
+            is_custom: addBtn.dataset.custom === 'true',
+            cost_uah: parseFloat(addBtn.dataset.cost || 0),
+            profit_uah: parseFloat(addBtn.dataset.profit || 0),
         };
-        addToCart(productData);
+        updateCartQuantityByProduct(product.id, 1, productData);
+        syncCardStepper(card);
+    });
+
+    card.querySelector('.card-stepper-dec').addEventListener('click', (e) => {
+        e.stopPropagation();
+        updateCartQuantityByProduct(product.id, -1);
+        syncCardStepper(card);
+    });
+
+    card.querySelector('.card-stepper-inc').addEventListener('click', (e) => {
+        e.stopPropagation();
+        updateCartQuantityByProduct(product.id, 1);
+        syncCardStepper(card);
     });
 
     return card;
@@ -578,6 +597,53 @@ function addCustomToCart() {
     updateCustomPricePreview();
 }
 
+function getCartQty(productId) {
+    const item = state.cart.find(i => i.product_id === productId && !i.is_custom);
+    return item ? (item.quantity || 1) : 0;
+}
+
+function getCartItem(productId) {
+    return state.cart.find(i => i.product_id === productId && !i.is_custom) || null;
+}
+
+function updateCartQuantityByProduct(productId, delta, productData) {
+    const item = getCartItem(productId);
+
+    if (!item) {
+        if (delta > 0 && productData) {
+            state.cart.push({ ...productData, quantity: 1 });
+        }
+    } else {
+        const newQty = (item.quantity || 1) + delta;
+        if (newQty < 1) {
+            state.cart = state.cart.filter(i => i !== item);
+        } else {
+            item.quantity = newQty;
+        }
+    }
+
+    updateCartUI();
+    updateCartBadge();
+    updateFloatingCartBar();
+    try { if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) { /* ignore */ }
+}
+
+function syncCardStepper(card) {
+    if (!card) return;
+    const productId = parseInt(card.dataset.productId, 10);
+    const qty = getCartQty(productId);
+    const btn = card.querySelector('.package-select-btn');
+    const stepper = card.querySelector('.card-stepper');
+    const valueEl = card.querySelector('.card-stepper-value');
+    if (valueEl) valueEl.textContent = qty || 1;
+    if (btn) btn.classList.toggle('hidden', qty > 0);
+    if (stepper) stepper.classList.toggle('visible', qty > 0);
+}
+
+function syncAllCardSteppers() {
+    document.querySelectorAll('.package-card').forEach(syncCardStepper);
+}
+
 function addToCart(productData) {
     const existing = state.cart.find(item =>
         item.product_id === productData.product_id &&
@@ -597,8 +663,6 @@ function addToCart(productData) {
     updateCartBadge();
     showToast(`${productData.name} добавлен в корзину`, 'success');
     try { if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) { /* ignore */ }
-
-    openCartScreen();
 }
 
 function removeFromCart(index) {
@@ -623,6 +687,7 @@ function updateCartUI() {
     renderCartUI();
     updateCartBadge();
     updateFloatingCartBar();
+    syncAllCardSteppers();
 }
 
 function updateCartBadge() {
@@ -685,8 +750,8 @@ function renderCartUI() {
             <div class="cart-item-header">
                 <div class="cart-item-icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10" stroke="#10B981" stroke-width="2"/>
-                        <text x="12" y="16" text-anchor="middle" font-size="8" font-weight="bold" fill="#10B981">UC</text>
+                        <circle cx="12" cy="12" r="10" stroke="var(--accent)" stroke-width="2"/>
+                        <text x="12" y="16" text-anchor="middle" font-size="8" font-weight="bold" fill="var(--accent)">UC</text>
                     </svg>
                 </div>
                 <div class="cart-item-info">
@@ -727,7 +792,7 @@ function renderCartUI() {
 }
 
 /* -------- Cart screen: PUBG ID, promo, tips, total -------- */
-function validatePubgId() {
+async function validatePubgId() {
     const value = els.pubgIdInput?.value?.trim() || '';
     const isValid = /^\d{5,12}$/.test(value);
     state.pubgId = value;
@@ -735,12 +800,26 @@ function validatePubgId() {
     if (value === '') {
         clearFieldError(els.pubgIdInput);
         if (els.pubgError) els.pubgError.textContent = '';
+        if (els.pubgNickname) els.pubgNickname.textContent = '';
     } else if (!isValid) {
         setFieldError(els.pubgIdInput);
         if (els.pubgError) els.pubgError.textContent = 'PUBG ID должен содержать 5–12 цифр';
+        if (els.pubgNickname) els.pubgNickname.textContent = '';
     } else {
         setFieldSuccess(els.pubgIdInput);
         if (els.pubgError) els.pubgError.textContent = '';
+        // Lookup nickname from backend
+        try {
+            const response = await fetch(`${API_BASE}/api/users/lookup?pubg_id=${encodeURIComponent(value)}`);
+            if (response.ok) {
+                const data = await response.json();
+                if (data.nickname && data.nickname !== value) {
+                    if (els.pubgNickname) els.pubgNickname.textContent = `Никнейм найден: ${data.nickname}`;
+                }
+            }
+        } catch (e) {
+            // Silent fail - nickname is optional
+        }
     }
 
     updateCartTotal();
@@ -1077,8 +1156,8 @@ async function loadProfileData() {
         // Populate profile stats
         if (els.ordersCount) els.ordersCount.textContent = state.userStats.orders;
         if (els.spentTotal) els.spentTotal.textContent = `${state.userStats.totalSpent || 0} ₴`;
-        if (els.referralCount) els.referralCount.textContent = state.userStats.referrals;
-        if (els.referralEarnings) els.referralEarnings.textContent = state.userStats.referral_uc;
+        if (els.referralBalls) els.referralBalls.textContent = state.userStats.referral_uc || 0;
+        if (els.referralCount) els.referralCount.textContent = state.userStats.referrals || 0;
         if (els.profileFirstPurchase && state.userStats.firstPurchase) {
             els.profileFirstPurchase.textContent = `Дата первой покупки: ${state.userStats.firstPurchase}`;
         }
