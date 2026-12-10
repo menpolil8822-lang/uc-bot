@@ -456,11 +456,11 @@ function setFieldSuccess(el) {
 
 function getUcCoinImg(product) {
     const imgMap = {
-        325: 'assets/uc-325.png',
-        660: 'assets/uc-660.webp',
-        1800: 'assets/uc-1800.webp',
-        3850: 'assets/uc-3850.webp',
-        8100: 'assets/uc-8100.webp',
+        325: '/static/assets/uc-325.png',
+        660: '/static/assets/uc-660.webp',
+        1800: '/static/assets/uc-1800.webp',
+        3850: '/static/assets/uc-3850.webp',
+        8100: '/static/assets/uc-8100.webp',
     };
     const path = imgMap[product.uc_amount];
     if (!path) return '';
