@@ -31,17 +31,21 @@ MIDASBUY_USD_PRICES = {
 }
 
 # Exact client UAH prices
+# Based on the user's price list (325=225 ... 81000=41999), rounded up where
+# the photo price would sell below Midasbuy cost (at USD_TO_UAH_RATE=45.50),
+# then padded ~4-5% on top of cost as a safety margin for rate fluctuation
+# and payment fees.
 CLIENT_UAH_PRICES = {
-    325: 230.00,
-    660: 460.00,
-    1800: 1150.00,
-    3850: 2300.00,
-    8100: 4600.00,
-    16200: 9200.00,
-    24300: 13800.00,
-    32400: 18400.00,
-    40500: 23000.00,
-    81000: 46000.00,
+    325: 240.00,
+    660: 475.00,
+    1800: 1190.00,
+    3850: 2370.00,
+    8100: 4740.00,
+    16200: 9500.00,
+    24300: 14300.00,
+    32400: 19000.00,
+    40500: 23800.00,
+    81000: 47400.00,
 }
 
 # Package descriptions with bonus info
