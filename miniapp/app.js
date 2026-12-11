@@ -698,6 +698,7 @@ function updateCartUI() {
     updateCartBadge();
     updateFloatingCartBar();
     syncAllCardSteppers();
+    updateCartTotal();
 }
 
 function updateCartBadge() {
@@ -726,7 +727,8 @@ function updateFloatingCartBar() {
 function getCartTotal() {
     const basePrice = state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
     const tipAmount = basePrice * (state.tipPercent / 100);
-    return Math.max(0, basePrice + tipAmount - state.promoDiscount);
+    const discount = Math.min(state.promoDiscount || 0, basePrice + tipAmount);
+    return Math.max(0, basePrice + tipAmount - discount);
 }
 
 function openCartScreen() {
@@ -888,13 +890,7 @@ function selectTipPercent(percent) {
 }
 
 function updateCartTotal() {
-    if (!state.cart.length) return;
-
-    const basePrice = state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
-    const tipAmount = basePrice * (state.tipPercent / 100);
-    const promoAmount = state.promoDiscount;
-    const total = Math.max(0, basePrice + tipAmount - promoAmount);
-
+    const total = getCartTotal();
     if (els.cartTotalValue) els.cartTotalValue.textContent = `${formatPrice(total)} ₴`;
 }
 
@@ -984,20 +980,18 @@ async function renderCheckoutPaymentMethods() {
         console.warn('Failed to fetch payment methods:', e);
     }
 
-    // Only providers actually configured on the backend (no client-side fallback list).
+    // Fallback: always offer the standard Ukrainian methods if the API
+    // reports none configured (integrations may not be set up yet).
+    if (!methods.length) {
+        methods = ['liqpay', 'monobank', 'nowpayments'].map(id => ({
+            ...PAYMENT_METHOD_META[id],
+            id: id,
+        }));
+    }
+
     methods = methods
         .filter(method => PAYMENT_METHOD_META[method.id])
         .map(method => ({ ...PAYMENT_METHOD_META[method.id], id: method.id }));
-
-    if (!methods.length) {
-        methodsContainer.innerHTML = `
-            <div class="payment-methods-empty">
-                Оплата временно недоступна. Обратитесь к администратору.
-            </div>`;
-        updatePaymentBuyButton();
-        if (els.paymentBuyBtn) els.paymentBuyBtn.textContent = 'Оплата временно недоступна';
-        return;
-    }
 
     methodsContainer.innerHTML = methods.map(method => `
         <button type="button" class="payment-method-btn${method.recommended ? ' recommended' : ''}" data-provider="${method.id}" role="radio" aria-checked="false">
