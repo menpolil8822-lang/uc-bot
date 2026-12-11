@@ -4,6 +4,7 @@ from pathlib import Path
 
 import httpx
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     Message, InlineKeyboardMarkup, InlineKeyboardButton,
@@ -145,6 +146,23 @@ async def get_package_selection_keyboard() -> InlineKeyboardMarkup:
 
 # ============ Handlers ============
 
+async def replace_message(message, text: str, reply_markup=None):
+    """Replace a message's content with new text.
+
+    ``edit_text`` fails on photo captions (e.g. the /start banner), so for
+    media messages we delete and re-send instead.
+    """
+    try:
+        await message.edit_text(text, reply_markup=reply_markup)
+    except TelegramBadRequest as e:
+        if "not modified" in str(e).lower():
+            return
+        try:
+            await message.delete()
+            await message.answer(text, reply_markup=reply_markup)
+        except Exception as send_err:
+            logger.warning(f"replace_message fallback failed: {send_err}")
+
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
     """Handle /start command with referral support (text-only welcome)."""
@@ -254,21 +272,21 @@ async def callback_show_help(callback: CallbackQuery):
         "• Ссылку можно получить в разделе «Реферальная программа».\n\n"
         "❓ Остались вопросы? Напишите в поддержку."
     )
-    await callback.message.edit_text(help_text, reply_markup=get_back_to_menu_keyboard())
+    await replace_message(callback.message, help_text, reply_markup=get_back_to_menu_keyboard())
 
 
 @dp.callback_query(F.data == "my_orders")
 async def callback_my_orders(callback: CallbackQuery):
-    """Handle 'My Orders' button - fetch user's orders from API."""
-    await callback.answer("Загружаю заказы...")
-
-    user_id = callback.from_user.id
-    base_url = bot_settings.MINI_APP_URL.replace('/app', '')
-
+    """Handle 'My Orders' button - admins only."""
     # Restrict "Мои заказы" to admins only
     if str(callback.from_user.id) != bot_settings.ADMIN_CHAT_ID:
         await callback.answer("❌ Только для администратора", show_alert=True)
         return
+
+    await callback.answer("Загружаю заказы...")
+
+    user_id = callback.from_user.id
+    base_url = bot_settings.MINI_APP_URL.replace('/app', '')
 
     try:
         # Admin header needed for user orders endpoint (the API may require it)
@@ -278,7 +296,7 @@ async def callback_my_orders(callback: CallbackQuery):
         )
 
         if response.status_code == 404:
-            await callback.message.edit_text(
+            await replace_message(callback.message, 
                 "📋 <b>Мои заказы</b>\n\n"
                 "У вас пока нет заказов.\n"
                 "Нажмите кнопку ниже, чтобы сделать первый заказ!",
@@ -297,7 +315,7 @@ async def callback_my_orders(callback: CallbackQuery):
         orders = response.json()
 
         if not orders:
-            await callback.message.edit_text(
+            await replace_message(callback.message, 
                 "📋 <b>Мои заказы</b>\n\n"
                 "У вас пока нет заказов.\n"
                 "Нажмите кнопку ниже, чтобы сделать первый заказ!",
@@ -343,7 +361,7 @@ async def callback_my_orders(callback: CallbackQuery):
             InlineKeyboardButton(text="🔙 Назад в меню", callback_data="back_to_menu")
         ])
 
-        await callback.message.edit_text(
+        await replace_message(callback.message, 
             text,
             reply_markup=InlineKeyboardMarkup(inline_keyboard=keyboard_rows)
         )
@@ -389,7 +407,7 @@ async def callback_back_to_menu(callback: CallbackQuery, state: FSMContext):
         "<b>Самый быстрый и надежный магазин UC для PUBG Mobile.</b>\n"
         "<b>Работаю 24/7, без выходных 🤖</b>"
     )
-    await callback.message.edit_text(welcome_text, reply_markup=get_web_app_keyboard())
+    await replace_message(callback.message, welcome_text, reply_markup=get_web_app_keyboard())
 
 
 @dp.callback_query(F.data == "config_needed")
@@ -408,7 +426,7 @@ async def callback_buy_via_bot(callback: CallbackQuery, state: FSMContext):
     """Start order creation via bot - Step 1: Package Selection."""
     await callback.answer()
     keyboard = await get_package_selection_keyboard()
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         "📦 <b>Шаг 1 из 4: Выбор пакета UC</b>\n\n"
         "Выберите готовый пакет или укажите своё количество:",
         reply_markup=keyboard
@@ -422,8 +440,8 @@ async def callback_select_package(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     pkg_data = callback.data.replace("pkg_", "")
 
-    if pkg_data == "pkg_custom":
-        await callback.message.edit_text(
+    if pkg_data == "custom":
+        await replace_message(callback.message, 
             "✏️ <b>Своё количество UC</b>\n\n"
             "Введите нужное количество UC (от 325 до 81000):\n\n"
             "<i>Шаг: 25 UC. Цена рассчитывается пропорционально.</i>",
@@ -452,7 +470,7 @@ async def callback_select_package(callback: CallbackQuery, state: FSMContext):
         pkg_name = f"Пакет #{product_id}"
         await state.update_data(pkg_name=pkg_name, pkg_price=0)
 
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         f"✅ Выбран: <b>{pkg_name}</b>\n\n"
         "📱 <b>Шаг 2 из 4: Введите PUBG ID</b>\n\n"
         "PUBG ID должен содержать только цифры (5–12 символов).\n"
@@ -546,7 +564,7 @@ async def callback_confirm_data(callback: CallbackQuery, state: FSMContext):
     """Confirm data and proceed to payment selection - Step 4."""
     await callback.answer()
     keyboard = await get_payment_methods_keyboard()
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         "💳 <b>Шаг 4 из 4: Способ оплаты</b>\n\n"
         "Выберите удобный способ оплаты:\n\n"
         "<i>Доступны только украинские карты и USDT</i>",
@@ -559,7 +577,7 @@ async def callback_confirm_data(callback: CallbackQuery, state: FSMContext):
 async def callback_change_pubg(callback: CallbackQuery, state: FSMContext):
     """Go back to PUBG ID input."""
     await callback.answer()
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         "📱 <b>Шаг 2 из 4: Введите PUBG ID</b>\n\n"
         "PUBG ID должен содержать только цифры (5–12 символов).\n"
         "<i>Ваш PUBG ID можно найти в профиле игры</i>",
@@ -573,7 +591,7 @@ async def callback_change_pkg(callback: CallbackQuery, state: FSMContext):
     """Go back to package selection."""
     await callback.answer()
     keyboard = await get_package_selection_keyboard()
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         "📦 <b>Шаг 1 из 4: Выбор пакета UC</b>\n\n"
         "Выберите готовый пакет или укажите своё количество:",
         reply_markup=keyboard
@@ -606,7 +624,7 @@ async def callback_select_payment(callback: CallbackQuery, state: FSMContext):
     pkg_name = data.get("pkg_name")
     pkg_price = data.get("pkg_price")
 
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         f"📋 <b>Подтверждение заказа</b>\n\n"
         f"📦 Пакет: <b>{pkg_name}</b>\n"
         f"📱 PUBG ID: <code>{pubg_id}</code>\n"
@@ -629,7 +647,7 @@ async def back_to_payment(callback: CallbackQuery, state: FSMContext):
     """Go back to payment methods selection."""
     await callback.answer()
     keyboard = await get_payment_methods_keyboard()
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         "💳 <b>Шаг 4 из 4: Способ оплаты</b>\n\n"
         "Выберите удобный способ оплаты:\n\n"
         "<i>Доступны только украинские карты и USDT</i>",
@@ -647,7 +665,7 @@ async def back_to_confirm(callback: CallbackQuery, state: FSMContext):
     pkg_name = data.get("pkg_name", "Пакет UC")
     pkg_price = data.get("pkg_price", 0)
 
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         f"🔍 <b>Шаг 3 из 4: Проверка данных</b>\n\n"
         f"📦 Пакет: <b>{pkg_name}</b>\n"
         f"📱 PUBG ID: <code>{pubg_id}</code>\n"
@@ -696,7 +714,7 @@ async def callback_create_payment(callback: CallbackQuery, state: FSMContext):
 
         if not response.is_success:
             error = response.json().get("detail", "Unknown error")
-            await callback.message.edit_text(
+            await replace_message(callback.message, 
                 f"❌ <b>Ошибка создания заказа</b>\n\n{error}",
                 reply_markup=get_back_to_menu_keyboard()
             )
@@ -715,7 +733,7 @@ async def callback_create_payment(callback: CallbackQuery, state: FSMContext):
 
         if not pay_response.is_success:
             error = pay_response.json().get("detail", "Payment provider not available")
-            await callback.message.edit_text(
+            await replace_message(callback.message, 
                 f"❌ <b>Ошибка оплаты</b>\n\n{error}",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(text="🔄 Попробовать другой способ", callback_data="back_to_payment")],
@@ -727,7 +745,7 @@ async def callback_create_payment(callback: CallbackQuery, state: FSMContext):
         payment = pay_response.json()
         payment_url = payment["payment_url"]
 
-        await callback.message.edit_text(
+        await replace_message(callback.message, 
             f"✅ <b>Заказ #{order_id} создан!</b>\n\n"
             f"📦 Пакет: {data.get('pkg_name')}\n"
             f"📱 PUBG ID: <code>{pubg_id}</code>\n"
@@ -740,7 +758,7 @@ async def callback_create_payment(callback: CallbackQuery, state: FSMContext):
 
     except Exception as e:
         logger.error(f"Order creation failed: {e}")
-        await callback.message.edit_text(
+        await replace_message(callback.message, 
             "❌ <b>Произошла ошибка</b>\n\nПопробуйте позже или обратитесь в поддержку.",
             reply_markup=get_back_to_menu_keyboard()
         )
@@ -752,7 +770,7 @@ async def cancel_order(callback: CallbackQuery, state: FSMContext):
     """Cancel order creation."""
     await callback.answer()
     await state.clear()
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         "❌ <b>Заказ отменён</b>\n\nВозвращаю в главное меню...",
         reply_markup=get_web_app_keyboard()
     )
@@ -768,67 +786,64 @@ async def callback_referral_stats(callback: CallbackQuery, state: FSMContext):
     base_url = bot_settings.MINI_APP_URL.replace('/app', '')
 
     try:
+        me = await bot.get_me()
+        bot_username = me.username
+    except Exception as e:
+        logger.warning(f"get_me failed, using fallback username: {e}")
+        bot_username = "vendetta_uc_bot"
+
+    referral_link = f"https://t.me/{bot_username}?startapp=ref_{user_id}"
+
+    referral_count = 0
+    referral_earnings = 0.0
+    try:
         response = await http_client.get(
             f"{base_url}/api/users/{user_id}"
         )
+        if response.is_success:
+            user = response.json()
+            # A user "joined" via the referral link when their referrer_id is set
+            if user.get("referrer_id"):
+                referral_count = 1
 
-        if not response.is_success:
-            await callback.answer("❌ Ошибка загрузки", show_alert=True)
-            return
-
-        user = response.json()
-        # Deep link format for Telegram Mini App
-        bot_username = "vendetta_uc_bot"
-        referral_link = f"https://t.me/{bot_username}?startapp=ref_{user_id}"
-
-        # Get referral stats from orders
         orders_response = await http_client.get(
             f"{base_url}/api/orders/user/{user_id}"
         )
-
-        referral_count = 0
-        referral_earnings = 0
         if orders_response.is_success:
             orders = orders_response.json()
-            referral_count = len([o for o in orders if o.get("status") == "delivered"])
             referral_earnings = sum(o.get("profit_amount", 0) or 0 for o in orders)
-
-        text = (
-            f"👥 <b>Реферальная программа</b>\n\n"
-            f"🔗 <b>Ваша ссылка:</b>\n"
-            f"<code>{referral_link}</code>\n\n"
-            f"📊 <b>Статистика:</b>\n"
-            f"• Приглашено: {referral_count}\n"
-            f"• Заработано: {referral_earnings:.2f} ₴\n\n"
-            f"<i>Приглашайте друзей и получайте бонусы за их заказы!</i>"
-        )
-
-        await callback.message.edit_text(
-            text,
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="📋 Скопировать ссылку", callback_data=f"copy_ref_{user_id}")],
-                [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_menu")]
-            ])
-        )
-
     except Exception as e:
-        logger.error(f"Failed to load referral stats: {e}")
-        await callback.answer("❌ Ошибка загрузки", show_alert=True)
+        logger.warning(f"Referral stats API unavailable, showing link only: {e}")
+
+    text = (
+        f"👥 <b>Реферальная программа</b>\n\n"
+        f"🔗 <b>Ваша ссылка:</b>\n"
+        f"<code>{referral_link}</code>\n\n"
+        f"📊 <b>Статистика:</b>\n"
+        f"• Приглашено: {referral_count}\n"
+        f"• Заработано: {referral_earnings:.2f} ₴\n\n"
+        f"<i>Приглашайте друзей и получайте бонусы за их заказы!</i>"
+    )
+
+    await replace_message(callback.message,
+        text,
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📋 Скопировать ссылку", callback_data=f"copy_ref_{user_id}")],
+            [InlineKeyboardButton(text="🔙 Назад", callback_data="back_to_menu")]
+        ])
+    )
 
 
 @dp.callback_query(F.data.startswith("copy_ref_"))
 async def callback_copy_ref(callback: CallbackQuery):
     """Copy referral link (show it for manual copy)."""
     user_id = int(callback.data.replace("copy_ref_", ""))
-    bot_username = "vendetta_uc_bot"
-    referral_link = f"https://t.me/{bot_username}?startapp=ref_{user_id}"
+    referral_link = f"https://t.me/{bot.username}?startapp=ref_{user_id}"
 
     await callback.answer(
         f"Ссылка: {referral_link}\n\nНажмите и удерживайте для копирования",
         show_alert=True
-
-
-)
+    )
 
 
 # ============ Admin Handlers ============
@@ -842,7 +857,7 @@ async def callback_admin_confirm(callback: CallbackQuery, state: FSMContext):
 
     order_id = int(callback.data.replace("admin_confirm_", ""))
 
-    await callback.message.edit_text(
+    await replace_message(callback.message, 
         f"⚡ <b>Подтверждение выдачи заказа #{order_id}</b>\n\n"
         "Вы уверены, что UC зачислены на счёт пользователя?",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
@@ -868,7 +883,7 @@ async def callback_admin_confirm_yes(callback: CallbackQuery, state: FSMContext)
         )
 
         if response.is_success:
-            await callback.message.edit_text(
+            await replace_message(callback.message, 
                 f"✅ <b>Выдача подтверждена для заказа #{order_id}</b>\n\n"
                 "Статус обновлён на «Выдача в процессе».",
                 reply_markup=get_back_to_menu_keyboard()
@@ -879,13 +894,13 @@ async def callback_admin_confirm_yes(callback: CallbackQuery, state: FSMContext)
             await notify_user_order_status(order["user_id"], order_id, "delivering")
         else:
             error = response.json().get("detail", "Unknown error")
-            await callback.message.edit_text(
+            await replace_message(callback.message, 
                 f"❌ <b>Ошибка подтверждения</b>\n\n{error}",
                 reply_markup=get_back_to_menu_keyboard()
             )
     except Exception as e:
         logger.error(f"Admin confirm failed: {e}")
-        await callback.message.edit_text(
+        await replace_message(callback.message, 
             "❌ Произошла ошибка. Попробуйте позже.",
             reply_markup=get_back_to_menu_keyboard()
         )
@@ -898,7 +913,7 @@ async def callback_admin_confirm_no(callback: CallbackQuery, state: FSMContext):
     """Cancel admin confirmation."""
     await callback.answer()
     await state.clear()
-    await callback.message.edit_text("❌ Подтверждение отменено", reply_markup=get_web_app_keyboard())
+    await replace_message(callback.message, "❌ Подтверждение отменено", reply_markup=get_web_app_keyboard())
 
 
 # ============ Admin Notifications ============
