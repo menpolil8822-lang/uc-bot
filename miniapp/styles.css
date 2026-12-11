@@ -1296,7 +1296,19 @@ body::before {
 
 /* Screen bottom padding for floating nav */
 .screen {
-  padding-bottom: 100px;
+  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Keep floating nav inside narrow screens */
+.floating-nav {
+  max-width: calc(100vw - var(--space-4));
+}
+.floating-nav-inner {
+  max-width: 100%;
+}
+@media (max-width: 360px) {
+  .floating-nav-inner { gap: var(--space-4); }
+  .nav-item { min-width: 56px; padding: var(--space-3) var(--space-3); }
 }
 
 /* ============================================================

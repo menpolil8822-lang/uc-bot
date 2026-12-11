@@ -106,6 +106,43 @@ def get_cancel_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
+async def get_package_selection_keyboard() -> InlineKeyboardMarkup:
+    """Package selection keyboard (Step 1 of FSM).
+
+    Fetches the live catalog so callback_data carries real product IDs:
+    the handler does ``int(pkg_data)`` and looks the product up by ID.
+    "pkg_custom" switches to custom-amount entry (handler checks
+    pkg_data == "custom").
+    """
+    base_url = bot_settings.MINI_APP_URL.replace('/app', '') if bot_settings.MINI_APP_URL else ""
+    products = []
+    if base_url:
+        try:
+            response = await http_client.get(f"{base_url}/api/catalog")
+            if response.is_success:
+                products = response.json()
+        except Exception as e:
+            logger.warning(f"get_package_selection_keyboard: catalog fetch failed: {e}")
+
+    keyboard = []
+    for p in products:
+        if p.get("is_custom"):
+            continue
+        keyboard.append([InlineKeyboardButton(
+            text=f"{p['uc_amount']} UC — {p['price_uah']:.0f} ₴",
+            callback_data=f"pkg_{p['id']}"
+        )])
+    keyboard.append([InlineKeyboardButton(
+        text="🛒 Своё количество",
+        callback_data="pkg_custom"
+    )])
+    keyboard.append([InlineKeyboardButton(
+        text="❌ Отменить",
+        callback_data="cancel_order"
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+
 # ============ Handlers ============
 
 @dp.message(CommandStart())
@@ -316,6 +353,32 @@ async def callback_my_orders(callback: CallbackQuery):
         await callback.answer("❌ Ошибка загрузки заказов", show_alert=True)
 
 
+async def get_verification_keyboard() -> InlineKeyboardMarkup:
+    """Confirmation keyboard for data verification."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Подтвердить", callback_data="confirm_data_yes")],
+        [InlineKeyboardButton(text="❌ Изменить", callback_data="confirm_change_pkg")]
+    ])
+
+
+async def get_payment_methods_keyboard() -> InlineKeyboardMarkup:
+    """Payment method selection keyboard (Ukrainian methods + USDT only)."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Карта Украины (LiqPay)", callback_data="pay_liqpay")],
+        [InlineKeyboardButton(text="🏦 Монобанк / Приват24", callback_data="pay_monobank")],
+        [InlineKeyboardButton(text="💎 USDT — NOWPayments", callback_data="pay_nowpayments")],
+        [InlineKeyboardButton(text="💎 USDT — CryptoCloud", callback_data="pay_cryptocloud")],
+    ])
+
+
+async def get_payment_confirmation_keyboard(payment_url: str, order_id: int) -> InlineKeyboardMarkup:
+    """Final payment confirmation keyboard."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Оплатить", url=payment_url)],
+        [InlineKeyboardButton(text="❌ Отменить", callback_data="cancel_order")]
+    ])
+
+
 @dp.callback_query(F.data == "back_to_menu")
 async def callback_back_to_menu(callback: CallbackQuery, state: FSMContext):
     """Return to main menu."""
@@ -359,7 +422,7 @@ async def callback_select_package(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     pkg_data = callback.data.replace("pkg_", "")
 
-    if pkg_data == "custom":
+    if pkg_data == "pkg_custom":
         await callback.message.edit_text(
             "✏️ <b>Своё количество UC</b>\n\n"
             "Введите нужное количество UC (от 325 до 81000):\n\n"
