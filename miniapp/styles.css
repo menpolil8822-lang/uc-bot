@@ -88,7 +88,7 @@ body {
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   overscroll-behavior-y: contain;
   /* Common purple background for ALL screens */
-  background-image: url('/static/assets/bg-purple-logo.webp');
+  background-image: url('/static/assets/bg-purple-logo.webp?v=20261211-purple2');
   background-size: cover;
   background-position: center top;
   background-attachment: fixed;

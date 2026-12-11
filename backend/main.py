@@ -417,16 +417,30 @@ async def confirm_delivery(
 # Mini App entry point
 @app.get("/app", response_class=HTMLResponse)
 async def mini_app_entry(request: Request):
-    """Serve Mini App HTML."""
+    """Serve Mini App HTML without caching so Telegram WebView picks up updates."""
     with open("miniapp/index.html", "r", encoding="utf-8") as f:
-        return HTMLResponse(content=f.read())
+        return HTMLResponse(
+            content=f.read(),
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
+        )
 
 
 @app.get("/order/{order_id}", response_class=HTMLResponse)
 async def order_page(order_id: int, request: Request, status: Optional[str] = None):
     """Serve order status page."""
     with open("miniapp/order.html", "r", encoding="utf-8") as f:
-        return HTMLResponse(content=f.read())
+        return HTMLResponse(
+            content=f.read(),
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
+        )
 
 
 if __name__ == "__main__":
