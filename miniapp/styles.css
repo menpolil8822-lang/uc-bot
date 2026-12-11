@@ -87,8 +87,8 @@ body {
   margin: 0;
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   overscroll-behavior-y: contain;
-  /* Common anime girl background for ALL screens */
-  background-image: url('/static/assets/bg_main.jpg');
+  /* Common purple background for ALL screens */
+  background-image: url('/static/assets/bg-purple-logo.webp');
   background-size: cover;
   background-position: center top;
   background-attachment: fixed;
@@ -98,7 +98,7 @@ body::before {
   content: "";
   position: fixed;
   inset: 0;
-  background: linear-gradient(180deg, rgba(13, 5, 24, 0.95) 0%, rgba(13, 5, 24, 0.85) 50%, rgba(13, 5, 24, 0.9) 100%);
+  background: linear-gradient(180deg, rgba(13, 5, 24, 0.72) 0%, rgba(13, 5, 24, 0.55) 45%, rgba(13, 5, 24, 0.72) 100%);
   z-index: -1;
   pointer-events: none;
 }
