@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0d0518">
     <title>Vendetta UC 24/7</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <link rel="stylesheet" href="/static/styles.css?v=20261211-purple2">
-    <link rel="manifest" href="/static/manifest.json?v=20261211-purple2">
+    <link rel="stylesheet" href="/static/styles.css?v=20261211-pay1">
+    <link rel="manifest" href="/static/manifest.json?v=20261211-pay1">
 </head>
 <body>
     <div id="app">
@@ -164,7 +164,11 @@
                 <button id="payment-close" class="modal-close" aria-label="Закрыть">×</button>
             </header>
             <div id="payment-methods" class="payment-methods" role="radiogroup" aria-label="Способы оплаты"></div>
-            <button id="payment-buy-btn" class="btn btn-primary btn-full" disabled>Купить</button>
+            <div class="payment-total-row">
+                <span class="payment-total-label">Итого к оплате</span>
+                <span id="payment-total-value" class="payment-total-value">0 ₴</span>
+            </div>
+            <button id="payment-buy-btn" class="btn btn-primary btn-full" disabled>Выберите способ оплаты</button>
         </div>
 
         <!-- ============ ORDER STATUS SCREEN ============ -->
@@ -342,6 +346,6 @@
         <input type="hidden" id="custom-qty" value="1">
         <div id="main-content" hidden></div>
     </div>
-    <script src="/static/app.js?v=20261211-purple2"></script>
+    <script src="/static/app.js?v=20261211-pay1"></script>
 </body>
 </html>

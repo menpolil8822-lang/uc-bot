@@ -90,6 +90,7 @@ function cacheElements() {
     els.paymentBackdrop = document.getElementById('payment-backdrop');
     els.paymentClose = document.getElementById('payment-close');
     els.paymentMethods = document.getElementById('payment-methods');
+    els.paymentTotalValue = document.getElementById('payment-total-value');
     els.paymentBuyBtn = document.getElementById('payment-buy-btn');
 
     // Status screen
@@ -723,7 +724,9 @@ function updateFloatingCartBar() {
 }
 
 function getCartTotal() {
-    return state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
+    const basePrice = state.cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0);
+    const tipAmount = basePrice * (state.tipPercent / 100);
+    return Math.max(0, basePrice + tipAmount - state.promoDiscount);
 }
 
 function openCartScreen() {
@@ -923,9 +926,52 @@ function closePaymentModal() {
     els.paymentBackdrop.classList.add('hidden');
 }
 
+const PAYMENT_METHOD_META = {
+    liqpay: {
+        name: 'Карта Украины (Visa / Mastercard)',
+        desc: 'Visa / Mastercard, Google Pay и Apple Pay',
+        icon: '💳',
+        recommended: true,
+    },
+    monobank: {
+        name: 'Монобанк / Приват24',
+        desc: 'Оплата через приложение банка',
+        icon: '🏦',
+        recommended: false,
+    },
+    nowpayments: {
+        name: 'Криптовалюта (USDT)',
+        desc: 'USDT · TRC20 — точная сумма на странице оплаты провайдера',
+        icon: '💎',
+        recommended: false,
+    },
+    cryptocloud: {
+        name: 'Криптовалюта (USDT)',
+        desc: 'USDT · точная сумма на странице оплаты провайдера',
+        icon: '💎',
+        recommended: false,
+    },
+};
+
+function updatePaymentBuyButton() {
+    if (!els.paymentBuyBtn) return;
+    const amount = getCartTotal();
+    if (els.paymentTotalValue) {
+        els.paymentTotalValue.textContent = `${formatPrice(amount)} ₴`;
+    }
+    const canPay = Boolean(state.selectedPaymentProvider) && state.cart.length > 0
+        && /^\d{5,12}$/.test(state.pubgId || '') && amount > 0;
+    els.paymentBuyBtn.disabled = !canPay;
+    els.paymentBuyBtn.textContent = state.selectedPaymentProvider
+        ? `Оплатить · ${formatPrice(amount)} ₴`
+        : 'Выберите способ оплаты';
+}
+
 async function renderCheckoutPaymentMethods() {
     const methodsContainer = els.paymentMethods;
     const amount = getCartTotal();
+    state.selectedPaymentProvider = null;
+    updatePaymentBuyButton();
 
     let methods = [];
     try {
@@ -938,39 +984,50 @@ async function renderCheckoutPaymentMethods() {
         console.warn('Failed to fetch payment methods:', e);
     }
 
+    // Only providers actually configured on the backend (no client-side fallback list).
+    methods = methods
+        .filter(method => PAYMENT_METHOD_META[method.id])
+        .map(method => ({ ...PAYMENT_METHOD_META[method.id], id: method.id }));
+
     if (!methods.length) {
-        methods = [
-            { id: 'liqpay', name: 'Карта Украины (Visa / Mastercard)', desc: `Оплата картой Visa / Mastercard / Google Pay / Apple Pay · ${formatPrice(amount)} ₴`, icon: '💳', recommended: true },
-            { id: 'monobank', name: 'Монобанк / Приват24', desc: `Оплата через приложение Монобанк или Приват24 · ${formatPrice(amount)} ₴`, icon: '🏦' },
-            { id: 'nowpayments', name: 'Криптовалюта (USDT)', desc: `Оплата USDT (TRC20 / ERC20) · ${formatPrice(amount)} ₴`, icon: '💎' },
-        ];
+        methodsContainer.innerHTML = `
+            <div class="payment-methods-empty">
+                Оплата временно недоступна. Обратитесь к администратору.
+            </div>`;
+        updatePaymentBuyButton();
+        if (els.paymentBuyBtn) els.paymentBuyBtn.textContent = 'Оплата временно недоступна';
+        return;
     }
 
     methodsContainer.innerHTML = methods.map(method => `
-        <button class="payment-method-btn${method.recommended ? ' recommended' : ''}" data-provider="${method.id}">
-            ${method.recommended ? '<span class="payment-method-recommended">Рекомендуем</span>' : ''}
+        <button type="button" class="payment-method-btn${method.recommended ? ' recommended' : ''}" data-provider="${method.id}" role="radio" aria-checked="false">
             <div class="payment-method-icon">${method.icon}</div>
             <div class="payment-method-info">
-                <div class="payment-method-name">${method.name}</div>
+                <div class="payment-method-name-row">
+                    <span class="payment-method-name">${method.name}</span>
+                    ${method.recommended ? '<span class="payment-method-recommended">Рекомендуем</span>' : ''}
+                </div>
                 <div class="payment-method-desc">${method.desc}</div>
             </div>
-            <div class="payment-method-radio"></div>
+            <div class="payment-method-price">${formatPrice(amount)} ₴</div>
+            <div class="payment-method-radio" aria-hidden="true"></div>
         </button>
     `).join('');
 
     methodsContainer.querySelectorAll('.payment-method-btn').forEach(btn => {
         btn.addEventListener('click', () => selectPaymentMethod(btn.dataset.provider));
     });
+    updatePaymentBuyButton();
 }
 
 function selectPaymentMethod(provider) {
     state.selectedPaymentProvider = provider;
     document.querySelectorAll('.payment-method-btn').forEach(btn => {
-        btn.classList.toggle('selected', btn.dataset.provider === provider);
+        const selected = btn.dataset.provider === provider;
+        btn.classList.toggle('selected', selected);
+        btn.setAttribute('aria-checked', selected ? 'true' : 'false');
     });
-    if (els.paymentBuyBtn) {
-        els.paymentBuyBtn.disabled = false;
-    }
+    updatePaymentBuyButton();
 }
 
 /* -------- Create order & payment -------- */
